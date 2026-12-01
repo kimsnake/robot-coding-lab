@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101114">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>스톱워치</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:#101114;color:#f5f5f7;--muted:#a5a9b4;--line:#393d47}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto; padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:14px clamp(12px,3vw,32px)}
+.brand{font-size:13px;letter-spacing:.15em;font-weight:700;color:var(--muted)}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap}
+button{font:inherit;cursor:pointer;touch-action:manipulation;color:#eee;background:#25272e;border:1px solid var(--line);border-radius:12px;padding:11px 16px;min-height:44px}
+button:focus-visible,input:focus-visible{outline:2px solid #a9c9ff;outline-offset:3px}
+button:disabled{opacity:.35;cursor:default}
+main{min-width:0;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:clamp(10px,3vh,30px);padding:12px 3vw;overflow:hidden}
+#state{font-size:clamp(13px,2vw,20px);font-weight:600;color:var(--muted);letter-spacing:.08em}
+#state[data-running="true"]{color:#8cdbad}
+#time{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums;font-size:12vw;line-height:1.12;letter-spacing:-.055em;font-weight:650;white-space:nowrap;flex:none}
+#fraction{font-size:.62em;color:#c3c7d0}
+#last-lap{font-size:clamp(12px,2vw,20px);font-variant-numeric:tabular-nums;color:var(--muted);min-height:1.5em}
+footer{padding:12px clamp(12px,4vw,52px) 22px}
+.actions{display:grid;grid-template-columns:1fr 1.35fr 1fr;gap:clamp(8px,2vw,20px);max-width:1000px;margin:0 auto}
+.actions button{font-size:clamp(17px,3vw,30px);font-weight:700;min-height:clamp(58px,10vh,100px)}
+#start{color:#d8ffdf;background:#1b5135;border-color:#326f4b}
+#start[data-running="true"]{color:#ffded8;background:#71352e;border-color:#9c4a40}
+.lap-toggle{display:block;width:100%;max-width:1000px;margin:12px auto 0;text-align:center;font-size:clamp(14px,2vw,18px)}
+.panel[hidden],#hint[hidden]{display:none}
+.panel{position:fixed;z-index:4;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));width:min(680px,calc(100% - 24px));max-height:75vh;max-height:75dvh;overflow:auto;background:#202228;border:1px solid var(--line);border-radius:18px;box-shadow:0 12px 50px #0009;padding:16px}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.panel-head h2{font-size:19px;margin:0}
+.panel p{color:var(--muted);font-size:14px;line-height:1.5}
+#size-panel{bottom:auto;top:calc(68px + env(safe-area-inset-top));left:auto;right:max(12px,env(safe-area-inset-right));transform:none;width:min(360px,calc(100% - 24px))}
+.size-row{display:flex;justify-content:space-between;align-items:center}
+input[type=range]{display:block;width:100%;height:44px;accent-color:#a9c9ff}
+#size-reset{width:100%}
+table{width:100%;border-collapse:collapse;table-layout:auto;font-variant-numeric:tabular-nums;font-size:clamp(12px,2vw,18px)}
+th,td{padding:12px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-size:.83em;color:var(--muted);font-weight:600}
+#hint{position:fixed;z-index:7;top:50%;left:50%;transform:translate(-50%,-50%);width:max-content;max-width:90vw;padding:18px;background:#292c34;border:1px solid #50545f;border-radius:14px;line-height:1.6;text-align:center}
+@media(max-width:520px){header{padding:8px 12px}.brand{font-size:12px}.toolbar button{padding:9px 11px;font-size:13px}footer{padding:8px 12px 14px}}
+@media(max-height:420px) and (orientation:landscape){header{padding:4px 12px}.toolbar button{min-height:34px;padding:5px 12px}.actions button{min-height:44px;font-size:18px}footer{padding:4px 12px 8px}.lap-toggle{min-height:34px;margin-top:6px;padding:5px}main{gap:4px;padding:4px 3vw}}
+</style>
+</head>
+<body>
+<header><span class="brand">STOPWATCH</span><div class="toolbar"><button id="size-toggle" aria-expanded="false" aria-controls="size-panel">Aa 크기 조절</button><button id="full">⛶ 전체 화면</button></div></header>
+<main>
+<div id="state" role="status" data-running="false">준비</div>
+<div id="time" role="timer" aria-live="off"><span id="whole">00:00:00</span><span id="fraction">.00</span></div>
+<div id="last-lap"></div>
+</main>
+<footer>
+<div class="actions"><button id="reset" disabled>초기화</button><button id="start" data-running="false">시작</button><button id="lap" disabled>랩 기록</button></div>
+<button id="lap-toggle" class="lap-toggle" aria-expanded="false" aria-controls="lap-panel">랩 기록 보기 (0) ▴</button>
+</footer>
+<section class="panel" id="lap-panel" aria-label="랩 기록" hidden>
+<div class="panel-head"><h2 id="lap-title">랩 기록 (0)</h2><button id="lap-close">접기 ▾</button></div>
+<p id="lap-empty">측정 중 랩 기록 버튼을 누르면 구간 시간과 누적 시간이 저장됩니다.</p>
+<table id="lap-table" hidden><thead><tr><th>랩</th><th>구간 시간</th><th>누적 시간</th></tr></thead><tbody id="lap-body"></tbody></table>
+</section>
+<section class="panel" id="size-panel" aria-label="시간 크기 조절" hidden>
+<div class="panel-head"><h2>시간 크기 조절</h2><button id="size-close">닫기</button></div>
+<div class="size-row"><label for="size">숫자 크기</label><output id="size-value" for="size">100%</output></div>
+<input type="range" id="size" min="40" max="200" step="5" value="100">
+<button id="size-reset">기본 크기로 초기화</button>
+</section>
+<div id="hint" role="status" hidden></div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const key='tablet-stopwatch-v1', sizeKey='tablet-stopwatch-size-v1';
+const main=document.querySelector('main'), time=$('time'), whole=$('whole'), fraction=$('fraction'), state=$('state'), lastLap=$('last-lap'), size=$('size');
+let running=false, accumulated=0, startedAt=0, laps=[], wakeLock=null, hintTimer, frame=0, previousLength=0;
+const elapsed=()=>Math.max(0,accumulated+(running?performance.now()-startedAt:0));
+function parts(ms){
+ const cs=Math.floor(Math.max(0,ms)/10);
+ const pad=n=>String(n).padStart(2,'0');
+ return [pad(Math.floor(cs/360000))+':'+pad(Math.floor(cs/6000)%60)+':'+pad(Math.floor(cs/100)%60),'.'+pad(cs%100)];
+}
+const format=ms=>parts(ms).join('');
+function save(){
+ try{localStorage.setItem(key,JSON.stringify({elapsed:elapsed(),running,laps,savedAt:Date.now()}));}catch(e){}
+}
+function restore(){
+ try{
+  const saved=JSON.parse(localStorage.getItem(key)||'null');
+  if(saved&&Number.isFinite(saved.elapsed)&&saved.elapsed>=0){
+   accumulated=saved.elapsed;
+   laps=Array.isArray(saved.laps)?saved.laps.filter((n,i,a)=>Number.isFinite(n)&&n>=0&&n<=saved.elapsed&&(i===0||n>=a[i-1])):[];
+   if(saved.running&&Number.isFinite(saved.savedAt)){
+    accumulated+=Math.max(0,Date.now()-saved.savedAt);
+    running=true;startedAt=performance.now();
+   }
+  }
+  const savedSize=Number(localStorage.getItem(sizeKey)||100);
+  if(Number.isFinite(savedSize)&&savedSize>=40&&savedSize<=200)size.value=String(savedSize);
+ }catch(e){}
+}
+function fit(){
+ const style=getComputedStyle(main);
+ const w=Math.max(1,main.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight));
+ const h=Math.max(1,main.clientHeight-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom)-state.offsetHeight-lastLap.offsetHeight-2*parseFloat(style.rowGap));
+ time.style.fontSize=Math.max(1,Math.min(w*.128,h*.75)*Number(size.value)/100)+'px';
+ const rect=time.getBoundingClientRect();
+ if(rect.width>w||rect.height>h)time.style.fontSize=parseFloat(time.style.fontSize)*Math.min(1,w/Math.max(1,rect.width),h/Math.max(1,rect.height))+'px';
+ $('size-value').textContent=size.value+'%';
+}
+function render(){
+ const [a,b]=parts(elapsed());
+ if(whole.textContent!==a)whole.textContent=a;
+ if(fraction.textContent!==b)fraction.textContent=b;
+ if(previousLength!==a.length){previousLength=a.length;fit();}
+}
+function tick(){frame=0;render();if(running)frame=requestAnimationFrame(tick);}
+function refreshButtons(){
+ $('start').textContent=running?'정지':accumulated>0?'재개':'시작';
+ $('start').dataset.running=String(running);
+ state.textContent=running?'측정 중':accumulated>0?'일시 정지':'준비';
+ state.dataset.running=String(running);
+ $('reset').disabled=!running&&accumulated===0&&laps.length===0;
+ $('lap').disabled=!running;
+}
+function renderLaps(){
+ const count=laps.length;
+ $('lap-title').textContent='랩 기록 ('+count+')';
+ $('lap-toggle').textContent=$('lap-panel').hidden?'랩 기록 보기 ('+count+') ▴':'랩 기록 접기 ('+count+') ▾';
+ $('lap-empty').hidden=count>0;$('lap-table').hidden=count===0;
+ lastLap.textContent=count?'최근 랩 '+count+' · '+format(laps[count-1]-(laps[count-2]||0)):'';
+ const rows=document.createDocumentFragment();
+ for(let i=count-1;i>=0;i--){
+  const tr=document.createElement('tr');
+  for(const value of [String(i+1).padStart(2,'0'),format(laps[i]-(laps[i-1]||0)),format(laps[i])]){
+   const td=document.createElement('td');td.textContent=value;tr.appendChild(td);
+  }
+  rows.appendChild(tr);
+ }
+ $('lap-body').replaceChildren(rows);fit();
+}
+function panel(name,open){
+ const p=$(name+'-panel'), b=$(name+'-toggle');
+ p.hidden=!open;b.setAttribute('aria-expanded',String(open));
+ if(name==='lap')$('lap-toggle').textContent=(open?'랩 기록 접기 (':'랩 기록 보기 (')+laps.length+(open?') ▾':') ▴');
+ if(open&&name==='lap')panel('size',false);
+ if(open&&name==='size')panel('lap',false);
+}
+$('start').addEventListener('click',()=>{
+ if(running){accumulated=elapsed();running=false;cancelAnimationFrame(frame);frame=0;}
+ else{startedAt=performance.now();running=true;if(!frame)frame=requestAnimationFrame(tick);}
+ refreshButtons();render();save();keepAwake();
+});
+$('lap').addEventListener('click',()=>{
+ if(!running)return;
+ laps.push(elapsed());renderLaps();save();
+});
+$('reset').addEventListener('click',()=>{
+ if(laps.length&&!confirm('초기화하면 현재 시간과 모든 랩 기록이 삭제됩니다. 초기화할까요?'))return;
+ running=false;accumulated=0;startedAt=0;laps=[];cancelAnimationFrame(frame);frame=0;
+ refreshButtons();renderLaps();render();save();panel('lap',false);
+});
+$('lap-toggle').addEventListener('click',()=>panel('lap',$('lap-panel').hidden));
+$('lap-close').addEventListener('click',()=>{panel('lap',false);$('lap-toggle').focus();});
+$('size-toggle').addEventListener('click',()=>panel('size',$('size-panel').hidden));
+$('size-close').addEventListener('click',()=>{panel('size',false);$('size-toggle').focus();});
+function setSize(){fit();try{localStorage.setItem(sizeKey,size.value);}catch(e){}}
+size.addEventListener('input',setSize);
+$('size-reset').addEventListener('click',()=>{size.value='100';setSize();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){panel('lap',false);panel('size',false);}});
+document.addEventListener('pointerdown',e=>{for(const name of ['lap','size'])if(!$(name+'-panel').hidden&&!$(name+'-panel').contains(e.target)&&!$(name+'-toggle').contains(e.target)&&!e.target.closest('.actions'))panel(name,false);});
+function showHint(s){$('hint').textContent=s;$('hint').hidden=false;clearTimeout(hintTimer);hintTimer=setTimeout(()=>$('hint').hidden=true,9000);}
+function isFull(){return !!(document.fullscreenElement||document.webkitFullscreenElement||document.webkitIsFullScreen);}
+function standalone(){return navigator.standalone===true||matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches;}
+function refreshFull(){$('full').textContent=isFull()?'⛶ 전체 화면 종료':standalone()?'전체 화면 앱':'⛶ 전체 화면';fit();}
+$('full').addEventListener('click',async()=>{
+ try{
+  if(isFull()){const exit=document.exitFullscreen||document.webkitExitFullscreen||document.webkitCancelFullScreen;if(exit)await exit.call(document);}
+  else if(standalone())showHint('홈 화면 웹 앱 모드입니다. 종료하려면 홈 화면으로 이동하세요.');
+  else{const root=document.documentElement, req=root.requestFullscreen||root.webkitRequestFullscreen||root.webkitRequestFullScreen;if(!req)throw Error('unsupported');await req.call(root);}
+ }catch(e){showHint('이 브라우저에서는 전체 화면을 지원하지 않습니다. iPad Safari의 공유 → 홈 화면에 추가를 이용하세요.');}
+ refreshFull();keepAwake();
+});
+async function keepAwake(){
+ if(!navigator.wakeLock||document.hidden||wakeLock)return;
+ try{const lock=await navigator.wakeLock.request('screen');wakeLock=lock;lock.addEventListener('release',()=>{if(wakeLock===lock)wakeLock=null;});}catch(e){}
+}
+document.addEventListener('fullscreenchange',refreshFull);
+document.addEventListener('webkitfullscreenchange',refreshFull);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save();else{render();fit();keepAwake();}});
+window.addEventListener('pagehide',save);
+window.addEventListener('resize',fit);
+document.addEventListener('pointerdown',keepAwake,{once:true});
+restore();refreshButtons();renderLaps();render();refreshFull();keepAwake();if(running)frame=requestAnimationFrame(tick);
+</script>
+</body>
+</html>
