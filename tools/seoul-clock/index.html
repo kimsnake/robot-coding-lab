@@ -24,6 +24,19 @@ button:focus-visible{outline:2px solid #99bfff;outline-offset:3px}
 @media(orientation:portrait){#time{font-size:19vw}#date{font-size:5vw}}
 @media(max-width:480px){footer{justify-content:center;font-size:12px}}
 @media(max-height:360px) and (orientation:landscape){main{gap:8px}footer{padding:4px 12px}button{min-height:36px;padding:6px 12px}}
+
+#size-panel[hidden]{display:none}
+#size-panel{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:calc(76px + env(safe-area-inset-bottom));z-index:5;width:min(360px,calc(100% - 24px));padding:18px;border:1px solid #41444d;border-radius:16px;background:#202228;box-shadow:0 12px 36px #0008}
+.size-head,.size-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.size-head{margin-bottom:12px}
+.size-row{margin-top:10px;font-size:15px}
+.size-row output{font-variant-numeric:tabular-nums;color:#b5d0ff}
+#size-panel input[type=range]{display:block;width:100%;height:36px;margin:4px 0 8px;accent-color:#a9c9ff;cursor:pointer}
+#size-panel button{min-height:40px}
+#size-reset{width:100%;margin-top:10px}
+main{overflow:hidden;min-height:0}
+#date,#time{flex:none}
+
 </style>
 </head>
 <body>
@@ -34,10 +47,19 @@ button:focus-visible{outline:2px solid #99bfff;outline-offset:3px}
 <footer>
 <span id="status" role="status">서울 · KST (UTC+9) · 연결 확인 중</span>
 <div class="controls">
+<button id="size-toggle" type="button" aria-expanded="false" aria-controls="size-panel">Aa 크기 조절</button>
 <button id="sync" type="button">시간 동기화</button>
 <button id="full" type="button">⛶ 전체 화면</button>
 </div>
 </footer>
+<section id="size-panel" aria-label="글자 크기 조절" hidden>
+<div class="size-head"><strong>글자 크기 조절</strong><button id="size-close" type="button" aria-label="크기 설정 닫기">닫기</button></div>
+<div class="size-row"><label for="date-size">날짜 크기</label><output id="date-value" for="date-size">100%</output></div>
+<input id="date-size" type="range" min="50" max="200" step="5" value="100">
+<div class="size-row"><label for="time-size">시간 크기</label><output id="time-value" for="time-size">100%</output></div>
+<input id="time-size" type="range" min="40" max="200" step="5" value="100">
+<button id="size-reset" type="button">기본 크기로 초기화</button>
+</section>
 <div id="hint" role="status" hidden></div>
 <script>
 'use strict';
@@ -50,8 +72,11 @@ function now(){return anchor?anchor.ms+(performance.now()-anchor.perf):Date.now(
 function render(){
  const d=new Date(now());
  const parts=dateFormat.formatToParts(d), get=t=>parts.find(p=>p.type===t)?.value||'';
- dateEl.textContent=get('year')+'년 '+get('month').replace(/월$/,'')+'월 '+get('day').replace(/일$/,'')+'일 '+get('weekday');
+ const dateText=get('year')+'년 '+get('month').replace(/월$/,'')+'월 '+get('day').replace(/일$/,'')+'일 '+get('weekday');
+ const dateChanged=dateEl.textContent!==dateText;
+ if(dateChanged)dateEl.textContent=dateText;
  timeEl.textContent=timeFormat.format(d);
+ if(dateChanged)applySizes();
 }
 function status(message,ok=false){statusEl.textContent='서울 · KST (UTC+9) · '+message;statusEl.dataset.state=ok?'ok':'warn';}
 async function timedFetch(url,options={}){
@@ -115,7 +140,53 @@ window.addEventListener('online',sync);
 window.addEventListener('offline',()=>status(anchor?'오프라인 · 마지막 동기화 시각으로 작동':'오프라인 · 기기 시계 사용'));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();sync();keepAwake();}});
 document.addEventListener('pointerdown',keepAwake,{once:true});
-render();updateFull();sync();keepAwake();
+
+const sizePanel=document.getElementById('size-panel'), sizeToggle=document.getElementById('size-toggle'), dateSize=document.getElementById('date-size'), timeSize=document.getElementById('time-size');
+const sizeKey='seoul-clock-font-sizes-v1';
+function readSizes(){
+ try{
+  const saved=JSON.parse(localStorage.getItem(sizeKey)||'{}');
+  for(const [input,key] of [[dateSize,'date'],[timeSize,'time']]){
+   const n=Number(saved[key]);
+   if(Number.isFinite(n)&&n>=Number(input.min)&&n<=Number(input.max))input.value=String(n);
+  }
+ }catch(e){}
+}
+function applySizes(save=false){
+ // Measure the normal responsive font sizes before applying independent multipliers.
+ dateEl.style.fontSize='';timeEl.style.fontSize='';
+ const baseDate=parseFloat(getComputedStyle(dateEl).fontSize),baseTime=parseFloat(getComputedStyle(timeEl).fontSize);
+ const main=document.querySelector('main'), style=getComputedStyle(main);
+ const width=Math.max(1,main.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight));
+ const height=Math.max(1,main.clientHeight-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom)-parseFloat(style.rowGap));
+ dateEl.style.fontSize=baseDate*Number(dateSize.value)/100+'px';
+ timeEl.style.fontSize=baseTime*Number(timeSize.value)/100+'px';
+ // Keep both lines inside the screen even with the largest setting.
+ for(const el of [dateEl,timeEl]){
+  const w=el.getBoundingClientRect().width;
+  if(w>width)el.style.fontSize=parseFloat(el.style.fontSize)*width/w+'px';
+ }
+ const combined=dateEl.getBoundingClientRect().height+timeEl.getBoundingClientRect().height;
+ if(combined>height){
+  for(const el of [dateEl,timeEl])el.style.fontSize=parseFloat(el.style.fontSize)*height/combined+'px';
+ }
+ document.getElementById('date-value').textContent=dateSize.value+'%';
+ document.getElementById('time-value').textContent=timeSize.value+'%';
+ if(save){try{localStorage.setItem(sizeKey,JSON.stringify({date:Number(dateSize.value),time:Number(timeSize.value)}));}catch(e){}}
+}
+function toggleSize(open){sizePanel.hidden=!open;sizeToggle.setAttribute('aria-expanded',String(open));}
+sizeToggle.addEventListener('click',()=>toggleSize(sizePanel.hidden));
+document.getElementById('size-close').addEventListener('click',()=>{toggleSize(false);sizeToggle.focus();});
+document.getElementById('size-reset').addEventListener('click',()=>{dateSize.value='100';timeSize.value='100';applySizes(true);});
+for(const input of [dateSize,timeSize])input.addEventListener('input',()=>applySizes(true));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!sizePanel.hidden)toggleSize(false);});
+document.addEventListener('pointerdown',e=>{if(!sizePanel.hidden&&!sizePanel.contains(e.target)&&!sizeToggle.contains(e.target))toggleSize(false);});
+window.addEventListener('resize',()=>applySizes());
+document.addEventListener('fullscreenchange',()=>applySizes());
+document.addEventListener('webkitfullscreenchange',()=>applySizes());
+readSizes();
+
+render();applySizes();updateFull();sync();keepAwake();
 setInterval(render,100);
 setInterval(()=>{if(!document.hidden)sync();},300000);
 </script>
