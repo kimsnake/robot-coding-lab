@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101114">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>서울 디지털 시계</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:#101114;color:#f5f5f7}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;grid-template-rows:1fr auto;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+main{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(12px,4vh,48px);min-width:0;text-align:center;padding:12px 2vw}
+#date{font-size:clamp(18px,4.8vw,7vh);font-weight:500;letter-spacing:-.045em;color:#d4d7df;white-space:nowrap}
+#time{font-size:min(19vw,34vh);font-weight:650;line-height:1;letter-spacing:-.055em;white-space:nowrap;font-variant-numeric:tabular-nums;font-feature-settings:"tnum";font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+footer{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:10px 18px 16px;color:#a1a5af;font-size:13px}
+.controls{display:flex;gap:8px;flex-wrap:wrap}
+button{font:inherit;color:#e7e9ef;background:#24262c;border:1px solid #41444d;border-radius:10px;padding:11px 15px;cursor:pointer;min-height:44px}
+button:focus-visible{outline:2px solid #99bfff;outline-offset:3px}
+#status[data-state="ok"]{color:#9fdbb4}
+#hint{position:fixed;bottom:76px;left:50%;transform:translateX(-50%);width:max-content;max-width:90vw;background:#252830;border:1px solid #484b54;border-radius:12px;padding:14px;color:#fff;font-size:15px;line-height:1.6;text-align:center}
+#hint[hidden]{display:none}
+@media(orientation:portrait){#time{font-size:19vw}#date{font-size:5vw}}
+@media(max-width:480px){footer{justify-content:center;font-size:12px}}
+@media(max-height:360px) and (orientation:landscape){main{gap:8px}footer{padding:4px 12px}button{min-height:36px;padding:6px 12px}}
+</style>
+</head>
+<body>
+<main aria-label="서울 표준시">
+<div id="date">날짜 확인 중</div>
+<div id="time" role="timer" aria-live="off">--:--:--</div>
+</main>
+<footer>
+<span id="status" role="status">서울 · KST (UTC+9) · 연결 확인 중</span>
+<div class="controls">
+<button id="sync" type="button">시간 동기화</button>
+<button id="full" type="button">⛶ 전체 화면</button>
+</div>
+</footer>
+<div id="hint" role="status" hidden></div>
+<script>
+'use strict';
+const zone='Asia/Seoul';
+const dateEl=document.getElementById('date'), timeEl=document.getElementById('time'), statusEl=document.getElementById('status'), syncBtn=document.getElementById('sync'), fullBtn=document.getElementById('full'), hintEl=document.getElementById('hint');
+const dateFormat=new Intl.DateTimeFormat('ko-KR',{timeZone:zone,year:'numeric',month:'long',day:'numeric',weekday:'long'});
+const timeFormat=new Intl.DateTimeFormat('en-GB',{timeZone:zone,hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+let anchor=null, syncing=false, lastSync=0, source='', hintTimer, wakeLock=null;
+function now(){return anchor?anchor.ms+(performance.now()-anchor.perf):Date.now();}
+function render(){
+ const d=new Date(now());
+ const parts=dateFormat.formatToParts(d), get=t=>parts.find(p=>p.type===t)?.value||'';
+ dateEl.textContent=get('year')+'년 '+get('month').replace(/월$/,'')+'월 '+get('day').replace(/일$/,'')+'일 '+get('weekday');
+ timeEl.textContent=timeFormat.format(d);
+}
+function status(message,ok=false){statusEl.textContent='서울 · KST (UTC+9) · '+message;statusEl.dataset.state=ok?'ok':'warn';}
+async function timedFetch(url,options={}){
+ const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),5000);
+ try{
+  const start=performance.now();
+  const r=await fetch(url,{cache:'no-store',...options,signal:controller.signal});
+  if(!r.ok)throw Error('HTTP '+r.status);
+  const data=options.method==='HEAD'?null:await r.json();
+  return {r,data,end:performance.now(),start};
+ }finally{clearTimeout(timer);}
+}
+async function internetTime(){
+ try{
+  const {data,start,end}=await timedFetch('https://timeapi.io/api/Time/current/zone?timeZone=UTC');
+  if(String(data.timeZone).toUpperCase()!=='UTC')throw Error('Unexpected zone');
+  const raw=String(data.dateTime);
+  const utc=raw.replace(/(\.\d{3})\d+/,'$1');
+  const ms=Date.parse(/(?:Z|[+-]\d\d:\d\d)$/i.test(utc)?utc:utc+'Z');
+  if(!Number.isFinite(ms))throw Error('Invalid time');
+  return {ms:ms+(end-start)/2,perf:end,source:'시간 API'};
+ }catch(e){
+  if(!/^https?:$/.test(location.protocol))throw e;
+  const url=new URL(location.href);url.hash='';url.searchParams.set('_clock',Math.random().toString(36).slice(2));
+  const {r,start,end}=await timedFetch(url.href,{method:'HEAD'});
+  const ms=Date.parse(r.headers.get('Date')), age=Number(r.headers.get('Age')||0);
+  if(!Number.isFinite(ms)||!Number.isFinite(age)||age>1)throw Error('Stale or unavailable HTTP date');
+  return {ms:ms+age*1000+500+(end-start)/2,perf:end,source:'웹 서버 시각'};
+ }
+}
+async function sync(){
+ if(syncing)return;
+ syncing=true;syncBtn.disabled=true;status('동기화 중');
+ try{
+  const sample=await internetTime();
+  anchor=sample;source=sample.source;lastSync=performance.now();render();status(source+' 동기화 완료',true);
+ }catch(e){
+  status(anchor?'연결 실패 · 마지막 동기화 시각으로 작동':'연결 실패 · 기기 시계 사용');
+ }finally{syncing=false;syncBtn.disabled=false;}
+}
+function showHint(s){hintEl.textContent=s;hintEl.hidden=false;clearTimeout(hintTimer);hintTimer=setTimeout(()=>hintEl.hidden=true,9000);}
+function isFull(){return !!(document.fullscreenElement||document.webkitFullscreenElement||document.webkitIsFullScreen);}
+function isStandalone(){return navigator.standalone===true||matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches;}
+function updateFull(){fullBtn.textContent=isFull()?'⛶ 전체 화면 종료':isStandalone()?'전체 화면 앱':'⛶ 전체 화면';}
+async function keepAwake(){
+ if(!navigator.wakeLock||document.visibilityState!=='visible'||wakeLock)return;
+ try{const lock=await navigator.wakeLock.request('screen');wakeLock=lock;lock.addEventListener('release',()=>{if(wakeLock===lock)wakeLock=null;});}catch(e){}
+}
+fullBtn.addEventListener('click',async()=>{
+ try{
+  if(isFull()){const exit=document.exitFullscreen||document.webkitExitFullscreen||document.webkitCancelFullScreen;if(exit)await exit.call(document);}
+  else if(isStandalone()){showHint('홈 화면 웹 앱 모드입니다. 종료하려면 홈 화면으로 이동하세요.');}
+  else{const root=document.documentElement, request=root.requestFullscreen||root.webkitRequestFullscreen||root.webkitRequestFullScreen;if(!request)throw Error('unsupported');await request.call(root);}
+ }catch(e){showHint('이 브라우저는 전체 화면을 지원하지 않습니다. iPad Safari에서 공유 → 홈 화면에 추가 → 웹 앱으로 열기를 사용하세요.');}
+ updateFull();keepAwake();
+});
+document.addEventListener('fullscreenchange',updateFull);
+document.addEventListener('webkitfullscreenchange',updateFull);
+syncBtn.addEventListener('click',sync);
+window.addEventListener('online',sync);
+window.addEventListener('offline',()=>status(anchor?'오프라인 · 마지막 동기화 시각으로 작동':'오프라인 · 기기 시계 사용'));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();sync();keepAwake();}});
+document.addEventListener('pointerdown',keepAwake,{once:true});
+render();updateFull();sync();keepAwake();
+setInterval(render,100);
+setInterval(()=>{if(!document.hidden)sync();},300000);
+</script>
+</body>
+</html>
