@@ -21,7 +21,9 @@ main{min-width:0;min-height:0;display:flex;flex-direction:column;align-items:cen
 #state{font-size:clamp(13px,2vw,20px);font-weight:600;color:var(--muted);letter-spacing:.08em}
 #state[data-running="true"]{color:#8cdbad}
 #time{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums;font-size:12vw;line-height:1.12;letter-spacing:-.055em;font-weight:650;white-space:nowrap;flex:none}
-#fraction{font-size:.62em;color:#c3c7d0}
+#whole,#fraction{display:block;text-align:center}
+#fraction{font-size:.48em;color:#c3c7d0;line-height:1.15;letter-spacing:0}
+#time{line-height:1.18}
 #last-lap{font-size:clamp(12px,2vw,20px);font-variant-numeric:tabular-nums;color:var(--muted);min-height:1.5em}
 footer{padding:12px clamp(12px,4vw,52px) 22px}
 .actions{display:grid;grid-template-columns:1fr 1.35fr 1fr;gap:clamp(8px,2vw,20px);max-width:1000px;margin:0 auto}
@@ -51,7 +53,7 @@ th{font-size:.83em;color:var(--muted);font-weight:600}
 <header><span class="brand">STOPWATCH</span><div class="toolbar"><button id="size-toggle" aria-expanded="false" aria-controls="size-panel">Aa 크기 조절</button><button id="full">⛶ 전체 화면</button></div></header>
 <main>
 <div id="state" role="status" data-running="false">준비</div>
-<div id="time" role="timer" aria-live="off"><span id="whole">00:00:00</span><span id="fraction">.00</span></div>
+<div id="time" role="timer" aria-live="off"><span id="whole">0분 00초</span><span id="fraction">0.00초</span></div>
 <div id="last-lap"></div>
 </main>
 <footer>
@@ -105,13 +107,15 @@ function fit(){
  const style=getComputedStyle(main);
  const w=Math.max(1,main.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight));
  const h=Math.max(1,main.clientHeight-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom)-state.offsetHeight-lastLap.offsetHeight-2*parseFloat(style.rowGap));
- time.style.fontSize=Math.max(1,Math.min(w*.128,h*.75)*Number(size.value)/100)+'px';
+ time.style.fontSize=Math.max(1,Math.min(w*.135,h*.48)*Number(size.value)/100)+'px';
  const rect=time.getBoundingClientRect();
  if(rect.width>w||rect.height>h)time.style.fontSize=parseFloat(time.style.fontSize)*Math.min(1,w/Math.max(1,rect.width),h/Math.max(1,rect.height))+'px';
  $('size-value').textContent=size.value+'%';
 }
 function render(){
- const [a,b]=parts(elapsed());
+ const cs=Math.floor(elapsed()/10);
+ const a=Math.floor(cs/6000)+"분 "+String(Math.floor(cs/100)%60).padStart(2,"0")+"초";
+ const b="0."+String(cs%100).padStart(2,"0")+"초";
  if(whole.textContent!==a)whole.textContent=a;
  if(fraction.textContent!==b)fraction.textContent=b;
  if(previousLength!==a.length){previousLength=a.length;fit();}
