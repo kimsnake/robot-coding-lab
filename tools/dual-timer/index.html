@@ -36,8 +36,8 @@ footer{display:flex;flex-direction:column;gap:8px;padding-bottom:16px}#state{tex
 const $=id=>document.getElementById(id);
 const LIMIT=150000, KEY='dual-timer-150-size-v1';
 let running=false, accumulated=0, startAt=0, frame=0, wakeLock=null, hintTimer;
-const elapsed=()=>Math.min(LIMIT,Math.max(0,accumulated+(running?performance.now()-startAt:0)));
-function format(s){const m=Math.floor(s/60), sec=s%60;return m?m+'분 '+String(sec).padStart(2,'0')+'초':sec+'초';}
+const elapsed=()=>Math.max(0,accumulated+(running?performance.now()-startAt:0));
+function format(s){const sign=s<0?'-':'';const n=Math.abs(s),m=Math.floor(n/60),sec=n%60;return sign+(m?m+'분 '+String(sec).padStart(2,'0')+'초':sec+'초');}
 function fit(){
  for(const name of ['up','down']){
   const box=$(name+'-box'), el=$(name), input=$(name+'-size');
@@ -45,7 +45,7 @@ function fit(){
   const w=Math.max(1,box.clientWidth-4), h=Math.max(1,box.clientHeight-box.querySelector('.label').offsetHeight-gap-4);
   // Measure the widest possible reading, so the numbers do not resize when seconds change.
   const measure=document.createElement('span');
-  measure.className='number';measure.textContent='2분 59초';
+  measure.className='number';const minutes=Math.max(2,Math.floor(elapsed()/60000));measure.textContent=(name==='down'?'-':'')+'8'.repeat(String(minutes).length)+'분 88초';
   measure.style.cssText='position:absolute;visibility:hidden;pointer-events:none;white-space:nowrap;';
   box.appendChild(measure);
   const base=Math.max(1,Math.min(w*.17,h*.82))*Number(input.value)/100;
@@ -57,25 +57,27 @@ function fit(){
  }
 }
 function refresh(){
- const done=accumulated>=LIMIT;
- $('start').textContent=running?'정지':done?'다시 시작':accumulated>0?'재개':'시작';
+ $('start').textContent=running?'정지':accumulated>0?'재개':'시작';
  $('start').dataset.running=String(running);
  $('reset').disabled=!running&&accumulated===0;
- $('state').textContent=running?'측정 중':done?'시간 종료':accumulated>0?'일시 정지':'준비';
+ $('state').textContent=running?(elapsed()>=LIMIT?'시간 초과 · 측정 중':'측정 중'):accumulated>0?'일시 정지':'준비';
 }
+let displayDigits=0;
 function render(){
  const ms=elapsed(), s=Math.floor(ms/1000), remaining=Math.ceil((LIMIT-ms)/1000);
  const a=format(s), b=format(remaining);
  if($('up').textContent!==a)$('up').textContent=a;
  if($('down').textContent!==b)$('down').textContent=b;
  $('down-box').dataset.warning=String(remaining>0&&remaining<=10);
- $('down-box').dataset.done=String(remaining===0);
- if(running&&ms>=LIMIT){accumulated=LIMIT;running=false;cancelAnimationFrame(frame);frame=0;refresh();}
+ $('down-box').dataset.done=String(remaining<=0);
+ const digits=String(Math.floor(s/60)).length;
+ if(digits!==displayDigits){displayDigits=digits;fit();}
+ if(running){const status=ms>=LIMIT?'시간 초과 · 측정 중':'측정 중';if($('state').textContent!==status)$('state').textContent=status;}
 }
 function tick(){frame=0;render();if(running)frame=requestAnimationFrame(tick);}
 $('start').addEventListener('click',()=>{
  if(running){accumulated=elapsed();running=false;cancelAnimationFrame(frame);frame=0;}
- else{if(accumulated>=LIMIT)accumulated=0;startAt=performance.now();running=true;if(!frame)frame=requestAnimationFrame(tick);}
+ else{startAt=performance.now();running=true;if(!frame)frame=requestAnimationFrame(tick);}
  refresh();render();keepAwake();
 });
 $('reset').addEventListener('click',()=>{running=false;accumulated=0;cancelAnimationFrame(frame);frame=0;refresh();render();});
