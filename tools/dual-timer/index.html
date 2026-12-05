@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101114">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>2분 30초 듀얼 타이머</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:#101114;color:#f5f5f7}
+*{box-sizing:border-box}body{margin:0;height:100vh;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+header,footer{padding:12px clamp(12px,3vw,36px)}header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}.brand{color:#a8abb5;font-weight:600;font-size:14px;letter-spacing:.08em}.toolbar{display:flex;gap:8px;flex-wrap:wrap}
+button{font:inherit;min-height:44px;padding:10px 16px;border-radius:12px;border:1px solid #41444d;background:#25272e;color:#f5f5f7;touch-action:manipulation;cursor:pointer}button:disabled{opacity:.4}button:focus-visible,input:focus-visible{outline:2px solid #a9c9ff;outline-offset:3px}
+main{min-height:0;min-width:0;display:grid;grid-template-rows:minmax(0,1fr) minmax(0,1fr);padding:0 3vw;gap:0}
+.clock{min-height:0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;gap:clamp(4px,1vh,12px)}.clock+.clock{border-top:1px solid #353840}.label{font-size:clamp(14px,2.4vw,26px);color:#a8abb5;font-weight:600;flex:none}.number{font-size:12vw;line-height:1.16;letter-spacing:-.055em;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap;flex:none}.remaining .number{color:#91ccff}.remaining[data-warning="true"] .number{color:#ffbc6f}.remaining[data-done="true"] .number{color:#ff8e8e}
+footer{display:flex;flex-direction:column;gap:8px;padding-bottom:16px}#state{text-align:center;color:#a8abb5;font-size:14px}.actions{display:grid;grid-template-columns:1fr 1.4fr;gap:12px;width:100%;max-width:900px;margin:auto}.actions button{font-size:clamp(18px,3vw,30px);font-weight:700;min-height:clamp(52px,9vh,84px)}#start{background:#1b5135;border-color:#326f4b;color:#e2ffe9}#start[data-running="true"]{background:#71352e;border-color:#9c4a40;color:#ffded8}
+#settings,#hint{position:fixed;z-index:5;background:#25272e;border:1px solid #484b54;border-radius:16px;padding:16px;box-shadow:0 12px 40px #0008}#settings[hidden],#hint[hidden]{display:none}#settings{right:max(12px,env(safe-area-inset-right));top:calc(66px + env(safe-area-inset-top));width:min(360px,calc(100% - 24px));max-height:80dvh;overflow:auto}.row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}input[type=range]{width:100%;height:40px;accent-color:#91ccff}#size-reset{width:100%;margin-top:8px}#hint{top:50%;left:50%;transform:translate(-50%,-50%);width:max-content;max-width:90vw;text-align:center;line-height:1.6}
+@media(max-height:420px) and (orientation:landscape){header,footer{padding:4px 12px}.toolbar button{min-height:34px;padding:5px 12px}.actions button{min-height:40px;font-size:18px}.label,#state{font-size:12px}footer{gap:4px}}
+</style>
+</head>
+<body>
+<header><span class="brand">DUAL TIMER · 2분 30초</span><div class="toolbar"><button id="settings-toggle" aria-expanded="false" aria-controls="settings">Aa 크기 조절</button><button id="full">⛶ 전체 화면</button></div></header>
+<main>
+<section class="clock" id="up-box"><div class="label">경과 시간 ↑</div><div class="number" id="up" role="timer" aria-live="off">0초</div></section>
+<section class="clock remaining" id="down-box"><div class="label">남은 시간 ↓</div><div class="number" id="down" role="timer" aria-live="off">2분 30초</div></section>
+</main>
+<footer><div id="state" role="status">준비</div><div class="actions"><button id="reset" disabled>초기화</button><button id="start">시작</button></div></footer>
+<section id="settings" aria-label="글자 크기 조절" hidden>
+<div class="row"><strong>글자 크기 조절</strong><button id="close">닫기</button></div>
+<div class="row"><label for="up-size">경과 시간 크기</label><output id="up-value">100%</output></div><input id="up-size" type="range" min="40" max="200" step="5" value="100">
+<div class="row"><label for="down-size">남은 시간 크기</label><output id="down-value">100%</output></div><input id="down-size" type="range" min="40" max="200" step="5" value="100">
+<button id="size-reset">기본 크기로 초기화</button>
+</section><div id="hint" role="status" hidden></div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const LIMIT=150000, KEY='dual-timer-150-size-v1';
+let running=false, accumulated=0, startAt=0, frame=0, wakeLock=null, hintTimer;
+const elapsed=()=>Math.min(LIMIT,Math.max(0,accumulated+(running?performance.now()-startAt:0)));
+function format(s){const m=Math.floor(s/60), sec=s%60;return m?m+'분 '+String(sec).padStart(2,'0')+'초':sec+'초';}
+function fit(){
+ for(const name of ['up','down']){
+  const box=$(name+'-box'), el=$(name), input=$(name+'-size');
+  const gap=parseFloat(getComputedStyle(box).rowGap)||0;
+  const w=Math.max(1,box.clientWidth-4), h=Math.max(1,box.clientHeight-box.querySelector('.label').offsetHeight-gap-4);
+  // Measure the widest possible reading, so the numbers do not resize when seconds change.
+  const measure=document.createElement('span');
+  measure.className='number';measure.textContent='2분 59초';
+  measure.style.cssText='position:absolute;visibility:hidden;pointer-events:none;white-space:nowrap;';
+  box.appendChild(measure);
+  const base=Math.max(1,Math.min(w*.17,h*.82))*Number(input.value)/100;
+  measure.style.fontSize=base+'px';
+  const rect=measure.getBoundingClientRect();
+  el.style.fontSize=Math.max(1,base*Math.min(1,w/Math.max(1,rect.width),h/Math.max(1,rect.height)))+'px';
+  measure.remove();
+  $(name+'-value').textContent=input.value+'%';
+ }
+}
+function refresh(){
+ const done=accumulated>=LIMIT;
+ $('start').textContent=running?'정지':done?'다시 시작':accumulated>0?'재개':'시작';
+ $('start').dataset.running=String(running);
+ $('reset').disabled=!running&&accumulated===0;
+ $('state').textContent=running?'측정 중':done?'시간 종료':accumulated>0?'일시 정지':'준비';
+}
+function render(){
+ const ms=elapsed(), s=Math.floor(ms/1000), remaining=Math.ceil((LIMIT-ms)/1000);
+ const a=format(s), b=format(remaining);
+ if($('up').textContent!==a)$('up').textContent=a;
+ if($('down').textContent!==b)$('down').textContent=b;
+ $('down-box').dataset.warning=String(remaining>0&&remaining<=10);
+ $('down-box').dataset.done=String(remaining===0);
+ if(running&&ms>=LIMIT){accumulated=LIMIT;running=false;cancelAnimationFrame(frame);frame=0;refresh();}
+}
+function tick(){frame=0;render();if(running)frame=requestAnimationFrame(tick);}
+$('start').addEventListener('click',()=>{
+ if(running){accumulated=elapsed();running=false;cancelAnimationFrame(frame);frame=0;}
+ else{if(accumulated>=LIMIT)accumulated=0;startAt=performance.now();running=true;if(!frame)frame=requestAnimationFrame(tick);}
+ refresh();render();keepAwake();
+});
+$('reset').addEventListener('click',()=>{running=false;accumulated=0;cancelAnimationFrame(frame);frame=0;refresh();render();});
+function sizes(save=false){
+ if(save){try{localStorage.setItem(KEY,JSON.stringify({up:$('up-size').value,down:$('down-size').value}));}catch(e){}}
+ fit();
+}
+try{const saved=JSON.parse(localStorage.getItem(KEY)||'{}');for(const n of ['up','down']){const v=Number(saved[n]);if(Number.isFinite(v)&&v>=40&&v<=200)$(n+'-size').value=String(v);}}catch(e){}
+for(const n of ['up','down'])$(n+'-size').addEventListener('input',()=>sizes(true));
+$('size-reset').addEventListener('click',()=>{$('up-size').value='100';$('down-size').value='100';sizes(true);});
+function settings(open){$('settings').hidden=!open;$('settings-toggle').setAttribute('aria-expanded',String(open));}
+$('settings-toggle').addEventListener('click',()=>settings($('settings').hidden));
+$('close').addEventListener('click',()=>settings(false));
+document.addEventListener('keydown',e=>{if(e.key==='Escape')settings(false);});
+document.addEventListener('pointerdown',e=>{if(!$('settings').hidden&&!$('settings').contains(e.target)&&!$('settings-toggle').contains(e.target))settings(false);});
+function hint(text){$('hint').textContent=text;$('hint').hidden=false;clearTimeout(hintTimer);hintTimer=setTimeout(()=>$('hint').hidden=true,8000);}
+const isFull=()=>!!(document.fullscreenElement||document.webkitFullscreenElement||document.webkitIsFullScreen);
+const standalone=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches;
+function refreshFull(){$('full').textContent=isFull()?'⛶ 전체 화면 종료':standalone()?'전체 화면 앱':'⛶ 전체 화면';fit();}
+$('full').addEventListener('click',async()=>{
+ try{if(isFull()){const exit=document.exitFullscreen||document.webkitExitFullscreen||document.webkitCancelFullScreen;if(exit)await exit.call(document);}
+ else if(standalone())hint('홈 화면 웹 앱 모드입니다.');
+ else{const root=document.documentElement, req=root.requestFullscreen||root.webkitRequestFullscreen||root.webkitRequestFullScreen;if(!req)throw Error('unsupported');await req.call(root);}}
+ catch(e){hint('iPad Safari에서 전체 화면이 제한되는 경우 공유 → 홈 화면에 추가를 이용하세요.');}
+ refreshFull();keepAwake();
+});
+async function keepAwake(){if(!navigator.wakeLock||document.hidden||wakeLock)return;try{const lock=await navigator.wakeLock.request('screen');wakeLock=lock;lock.addEventListener('release',()=>{if(wakeLock===lock)wakeLock=null;});}catch(e){}}
+window.addEventListener('resize',fit);
+document.addEventListener('fullscreenchange',refreshFull);document.addEventListener('webkitfullscreenchange',refreshFull);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();fit();keepAwake();if(running&&!frame)frame=requestAnimationFrame(tick);}});
+document.addEventListener('pointerdown',keepAwake,{once:true});
+render();refresh();refreshFull();keepAwake();
+</script>
+</body>
+</html>
