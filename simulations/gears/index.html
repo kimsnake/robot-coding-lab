@@ -1,7 +1,7 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>기어 실험실 | Robot Coding Lab</title><style>*{box-sizing:border-box}body{margin:0;background:#f3f6fb;color:#17243a;font:17px/1.55 system-ui,sans-serif}header{background:#101b31;color:white;padding:24px}header a{color:#b5d4ff}h1{font-size:clamp(30px,5vw,48px);margin:.4rem 0}p{margin:.4rem 0}main,.wrap{max-width:1000px;margin:auto}main{padding:24px 16px 48px;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px;align-items:start}section{background:white;border:1px solid #dde6f2;border-radius:18px;padding:16px}canvas{display:block;width:100%;height:auto;background:#eaf2fc;border-radius:12px}label{display:block;margin:0 0 16px;font-weight:650}input[type=range]{display:block;width:100%;accent-color:#215da8;min-height:34px}button{border:1px solid #b6c9e1;border-radius:10px;padding:10px 14px;min-height:44px;background:white;color:inherit;font:inherit;cursor:pointer}button:first-of-type{background:#215da8;color:white}button:disabled{opacity:.65;cursor:default}output{display:block;margin-top:12px;font-weight:650;color:#1a4f81}small{display:block;margin-top:1rem;color:#465972}strong{font-weight:750}@media(max-width:740px){main{grid-template-columns:1fr}}</style></head>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>기어 실험실 | Robot Coding Lab</title><style>*{box-sizing:border-box}body{margin:0;background:#f3f6fb;color:#17243a;font:17px/1.55 system-ui,sans-serif}header{background:#101b31;color:white;padding:24px}header a{color:#b5d4ff}h1{font-size:clamp(30px,5vw,48px);margin:.4rem 0}p{margin:.4rem 0}main,.wrap{max-width:1000px;margin:auto}main{padding:24px 16px 48px;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px;align-items:start}section{background:white;border:1px solid #dde6f2;border-radius:18px;padding:16px}canvas{display:block;width:100%;height:auto;background:#eaf2fc;border-radius:12px}label{display:block;margin:0 0 16px;font-weight:650}input[type=range]{display:block;width:100%;accent-color:#215da8;min-height:34px}button{border:1px solid #b6c9e1;border-radius:10px;padding:10px 14px;min-height:44px;background:white;color:inherit;font:inherit;cursor:pointer}button:first-of-type{background:#215da8;color:white}button:disabled{opacity:.65;cursor:default}output{display:block;margin-top:12px;font-weight:650;color:#1a4f81}.ratio{margin:0 0 12px;color:#1a4f81}small{display:block;margin-top:1rem;color:#465972}strong{font-weight:750}@media(max-width:740px){main{grid-template-columns:1fr}}</style></head>
 <body><header><div class="wrap"><a href="../../">← 실험실로 돌아가기</a><h1>기어 실험실</h1><p>기어가 맞물리면 어느 방향으로 얼마나 돌까요?</p></div></header>
-<main><section><canvas id="stage" width="560" height="260" aria-label="기어 실험실 그림">기어가 맞물리면 어느 방향으로 얼마나 돌까요?</canvas><output id="result" aria-live="polite"></output></section><section aria-label="실험 조작"><label><input id="middle" type="checkbox"> 중간에 16톱니 기어 넣기</label><button id="start">한 바퀴 돌리기</button> <button id="reset">초기화</button><small>파란 기어를 시계 방향으로 한 바퀴 돌려요. 흰색 점은 기어가 얼마나 움직였는지 확인하는 표시예요.</small></section></main>
+<main><section><p class="ratio">기어비 <strong>3:1</strong> (입력 3바퀴 → 출력 1바퀴)<br>톱니 수 · 입력 8개 : 출력 24개</p><canvas id="stage" width="560" height="260" aria-label="기어 실험실 그림">기어가 맞물리면 어느 방향으로 얼마나 돌까요?</canvas><output id="result" aria-live="polite"></output></section><section aria-label="실험 조작"><label><input id="middle" type="checkbox"> 중간에 16톱니 기어 넣기</label><button id="start">한 바퀴 돌리기</button> <button id="reset">초기화</button><small>파란 기어를 시계 방향으로 한 바퀴 돌려요. 기어 위 각도는 처음 위치에서 움직인 양이에요. ↻는 시계 방향, ↺는 반시계 방향이에요.</small></section></main>
 <script>
 const $=id=>document.getElementById(id);
 const canvas=$('stage'),ctx=canvas.getContext('2d');
@@ -29,9 +29,9 @@ function restart(){
 }
 reset.addEventListener('click',restart);
 document.querySelectorAll('input').forEach(input=>input.addEventListener('input',restart));
-function gear(x,teeth,angle,color){
+function gear(x,teeth,degrees,color,phase=0){
   const radius=teeth*3.1,y=125;
-  ctx.save();ctx.translate(x,y);ctx.rotate(angle);
+  ctx.save();ctx.translate(x,y);ctx.rotate(degrees*Math.PI/180+phase);
   ctx.beginPath();
   for(let i=0;i<teeth*4;i++){
     const a=i*Math.PI*2/(teeth*4);
@@ -42,16 +42,18 @@ function gear(x,teeth,angle,color){
   ctx.closePath();ctx.fillStyle=color;ctx.fill();
   circle(0,0,5,'#101b31');circle(0,-radius*.67,5,'white');
   ctx.restore();
+  const direction=degrees>0?'↻ ':degrees<0?'↺ ':'';
+  label(direction+Math.round(Math.abs(degrees))+'°',x,30,color);
   label(teeth+'톱니',x,230,color);
 }
 function draw(t){
   ctx.clearRect(0,0,560,260);
   const middle=$('middle').checked;
   const x=middle?132:212;
-  const angle=2*Math.PI*t;
-  gear(x,8,angle,'#215da8');
-  if(middle) gear(x+24*3.1,16,-angle/2+Math.PI/16,'#19735e');
-  gear(x+(middle?64:32)*3.1,24,(middle?1:-1)*angle/3+Math.PI/24,'#a64112');
+  const degrees=360*t;
+  gear(x,8,degrees,'#215da8');
+  if(middle) gear(x+24*3.1,16,-degrees/2,'#19735e',Math.PI/16);
+  gear(x+(middle?64:32)*3.1,24,(middle?1:-1)*degrees/3,'#a64112',Math.PI/24);
 }
 function setup(){draw(0);result.textContent='주황 기어가 어느 방향으로 돌지 먼저 예상해 봐요.'}
 start.addEventListener('click',()=>{
