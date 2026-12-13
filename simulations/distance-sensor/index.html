@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>센서로 벽 앞에 멈추기 | Robot Coding Lab</title><style>*{box-sizing:border-box}body{margin:0;background:#f3f6fb;color:#17243a;font:17px/1.55 system-ui,sans-serif}header{background:#101b31;color:white;padding:24px}header a{color:#b5d4ff}h1{font-size:clamp(30px,5vw,48px);margin:.4rem 0}p{margin:.4rem 0}main,.wrap{max-width:1000px;margin:auto}main{padding:24px 16px 48px;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px;align-items:start}section{background:white;border:1px solid #dde6f2;border-radius:18px;padding:16px}canvas{display:block;width:100%;height:auto;background:#eaf2fc;border-radius:12px}label{display:block;margin:0 0 16px;font-weight:650}input[type=range]{display:block;width:100%;accent-color:#215da8;min-height:34px}button{border:1px solid #b6c9e1;border-radius:10px;padding:10px 14px;min-height:44px;background:white;color:inherit;font:inherit;cursor:pointer}button:first-of-type{background:#215da8;color:white}button:disabled{opacity:.65;cursor:default}output{display:block;margin-top:12px;font-weight:650;color:#1a4f81}small{display:block;margin-top:1rem;color:#465972}strong{font-weight:750}@media(max-width:740px){main{grid-template-columns:1fr}}</style></head>
+<body><header><div class="wrap"><a href="../../">← 실험실로 돌아가기</a><h1>센서로 벽 앞에 멈추기</h1><p>로봇을 벽에서 15~25cm 떨어진 곳에 세워 봐요.</p></div></header>
+<main><section><canvas id="stage" width="560" height="260" aria-label="센서로 벽 앞에 멈추기 그림">로봇을 벽에서 15~25cm 떨어진 곳에 세워 봐요.</canvas><output id="result" aria-live="polite"></output></section><section aria-label="실험 조작"><label>정지 판단 거리 <span id="limitValue"></span><input id="limit" type="range" min="10" max="50" step="1" value="20"></label><label>주행 속도 <span id="speedValue"></span><input id="speed" type="range" min="10" max="60" step="5" value="30"></label><button id="start">주행 시작</button> <button id="reset">초기화</button><small>이 실험의 로봇은 0.2초마다 벽까지 거리를 확인해요. 마지막 측정 뒤 멈출 때까지 추가로 미끄러지는 움직임은 생략했어요.</small></section></main>
+<script>
+const $=id=>document.getElementById(id);
+const canvas=$('stage'),ctx=canvas.getContext('2d');
+const start=$('start'),reset=$('reset'),result=$('result');
+let frame=0;
+function label(text,x,y,color='#17243a'){ctx.fillStyle=color;ctx.font='bold 18px system-ui';ctx.textAlign='center';ctx.fillText(text,x,y)}
+function circle(x,y,r,color){ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);ctx.fillStyle=color;ctx.fill()}
+function animate(duration,draw,done){
+  cancelAnimationFrame(frame);
+  start.disabled=true;
+  let began;
+  function tick(now){
+    began ??= now;
+    const elapsed=Math.min((now-began)/1000,duration);
+    draw(elapsed);
+    if(elapsed<duration) frame=requestAnimationFrame(tick);
+    else{start.disabled=false;done()}
+  }
+  frame=requestAnimationFrame(tick);
+}
+function restart(){
+  cancelAnimationFrame(frame);
+  start.disabled=false;
+  setup();
+}
+reset.addEventListener('click',restart);
+document.querySelectorAll('input').forEach(input=>input.addEventListener('input',restart));
+const initial=100, interval=.2;
+function stopTime(limit,speed){return Math.ceil((initial-limit)/(speed*interval)-1e-9)*interval}
+function draw(distance,reading){
+  ctx.clearRect(0,0,560,260);
+  const wall=492, scale=3.9, nose=wall-distance*scale;
+  ctx.fillStyle='#d1e1f3';ctx.fillRect(50,106,450,74);
+  ctx.fillStyle='#bbedd8';ctx.fillRect(wall-25*scale,106,10*scale,74);
+  ctx.fillStyle='#253850';ctx.fillRect(wall,66,11,127);
+  ctx.fillStyle='#215da8';ctx.fillRect(nose-50,120,50,38);
+  circle(nose-35,160,8,'#17243a');circle(nose-12,160,8,'#17243a');
+  circle(nose,139,6,'#ed981e');
+  label('벽',wall,56);
+  label('센서 표시 '+reading.toFixed(0)+' cm',280,62);
+  label('목표 구간 15~25 cm',280,220,'#19735e');
+}
+function setup(){
+  $('limitValue').textContent=$('limit').value+' cm';
+  $('speedValue').textContent=$('speed').value+' cm/s';
+  draw(initial,initial);result.textContent='거리와 속도를 정한 뒤 주행을 시작해 봐요.';
+}
+start.addEventListener('click',()=>{
+  const speed=+$('speed').value,limit=+$('limit').value;
+  const duration=stopTime(limit,speed);
+  const distance=Math.max(0,initial-speed*duration);
+  result.textContent='센서가 벽까지 거리를 확인하고 있어요.';
+  animate(duration,t=>{
+    const sample=Math.floor(t/interval+1e-9)*interval;
+    draw(Math.max(0,initial-speed*t),Math.max(0,initial-speed*sample));
+  },()=>{
+    draw(distance,distance);
+    const inside=distance>=15-1e-9&&distance<=25+1e-9;
+    result.textContent='벽에서 '+distance.toFixed(1)+' cm에 멈췄어요. '+(inside?'목표 구간에 도착했어요!':'거리나 속도를 바꿔 다시 시도해 봐요.');
+  });
+});
+setup();
+</script></body></html>
