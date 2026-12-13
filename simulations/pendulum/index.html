@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>진자 실험 | Robot Coding Lab</title><style>*{box-sizing:border-box}body{margin:0;background:#f3f6fb;color:#17243a;font:17px/1.55 system-ui,sans-serif}header{background:#101b31;color:white;padding:24px}header a{color:#b5d4ff}h1{font-size:clamp(30px,5vw,48px);margin:.4rem 0}p{margin:.4rem 0}main,.wrap{max-width:1000px;margin:auto}main{padding:24px 16px 48px;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px;align-items:start}section{background:white;border:1px solid #dde6f2;border-radius:18px;padding:16px}canvas{display:block;width:100%;height:auto;background:#eaf2fc;border-radius:12px}label{display:block;margin:0 0 16px;font-weight:650}input[type=range]{display:block;width:100%;accent-color:#215da8;min-height:34px}button{border:1px solid #b6c9e1;border-radius:10px;padding:10px 14px;min-height:44px;background:white;color:inherit;font:inherit;cursor:pointer}button:first-of-type{background:#215da8;color:white}button:disabled{opacity:.65;cursor:default}output{display:block;margin-top:12px;font-weight:650;color:#1a4f81}small{display:block;margin-top:1rem;color:#465972}strong{font-weight:750}@media(max-width:740px){main{grid-template-columns:1fr}}</style></head>
+<body><header><div class="wrap"><a href="../../">← 실험실로 돌아가기</a><h1>진자 실험</h1><p>길이가 다르면 10초 동안 왕복 횟수는 어떻게 달라질까요?</p></div></header>
+<main><section><canvas id="stage" width="560" height="260" aria-label="진자 실험 그림">길이가 다르면 10초 동안 왕복 횟수는 어떻게 달라질까요?</canvas><output id="result" aria-live="polite"></output></section><section aria-label="실험 조작"><label>파란 진자 길이 <span id="aValue"></span><input id="a" type="range" min="10" max="80" step="5" value="20"></label><label>주황 진자 길이 <span id="bValue"></span><input id="b" type="range" min="10" max="80" step="5" value="60"></label><button id="start">함께 놓기 · 10초</button> <button id="reset">초기화</button><small>출발한 쪽으로 완전히 돌아오면 1회로 세요. 작은 각도의 진자 모델이며 공기 저항은 생략했어요.</small></section></main>
+<script>
+const $=id=>document.getElementById(id);
+const canvas=$('stage'),ctx=canvas.getContext('2d');
+const start=$('start'),reset=$('reset'),result=$('result');
+let frame=0;
+function label(text,x,y,color='#17243a'){ctx.fillStyle=color;ctx.font='bold 18px system-ui';ctx.textAlign='center';ctx.fillText(text,x,y)}
+function circle(x,y,r,color){ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);ctx.fillStyle=color;ctx.fill()}
+function animate(duration,draw,done){
+  cancelAnimationFrame(frame);
+  start.disabled=true;
+  let began;
+  function tick(now){
+    began ??= now;
+    const elapsed=Math.min((now-began)/1000,duration);
+    draw(elapsed);
+    if(elapsed<duration) frame=requestAnimationFrame(tick);
+    else{start.disabled=false;done()}
+  }
+  frame=requestAnimationFrame(tick);
+}
+function restart(){
+  cancelAnimationFrame(frame);
+  start.disabled=false;
+  setup();
+}
+reset.addEventListener('click',restart);
+document.querySelectorAll('input').forEach(input=>input.addEventListener('input',restart));
+const period=cm=>2*Math.PI*Math.sqrt(cm/100/9.81);
+function pendulum(x,length,t,color){
+  const p=period(length),angle=.30*Math.cos(2*Math.PI*t/p),size=36+length*1.65;
+  const bx=x+size*Math.sin(angle),by=48+size*Math.cos(angle);
+  ctx.beginPath();ctx.moveTo(x,48);ctx.lineTo(bx,by);ctx.strokeStyle=color;ctx.lineWidth=3;ctx.stroke();
+  circle(x,48,5,'#17243a');circle(bx,by,13,color);
+  const cycles=Math.floor(t/p);
+  label(length+' cm · '+cycles+'회',x,235,color);
+  return cycles;
+}
+function draw(t){
+  ctx.clearRect(0,0,560,260);
+  label(t.toFixed(1)+' / 10초',280,26);
+  const a=pendulum(145,+$('a').value,t,'#215da8');
+  const b=pendulum(415,+$('b').value,t,'#a64112');
+  return [a,b];
+}
+function setup(){
+  for(const id of ['a','b']) $(id+'Value').textContent=$(id).value+' cm';
+  draw(0);result.textContent='어느 진자가 더 많이 왕복할까요?';
+}
+start.addEventListener('click',()=>{
+  result.textContent='두 진자가 출발한 쪽으로 돌아오는 횟수를 세어 봐요.';
+  animate(10,draw,()=>{
+    const [a,b]=draw(10);
+    result.textContent='10초 동안 파란 진자 '+a+'회, 주황 진자 '+b+'회 왕복했어요.';
+  });
+});
+setup();
+</script></body></html>
