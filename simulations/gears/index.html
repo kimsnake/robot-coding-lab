@@ -1,67 +1,312 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>기어 실험실 | Robot Coding Lab</title><style>*{box-sizing:border-box}body{margin:0;background:#f3f6fb;color:#17243a;font:17px/1.55 system-ui,sans-serif}header{background:#101b31;color:white;padding:24px}header a{color:#b5d4ff}h1{font-size:clamp(30px,5vw,48px);margin:.4rem 0}p{margin:.4rem 0}main,.wrap{max-width:1000px;margin:auto}main{padding:24px 16px 48px;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px;align-items:start}section{background:white;border:1px solid #dde6f2;border-radius:18px;padding:16px}canvas{display:block;width:100%;height:auto;background:#eaf2fc;border-radius:12px}label{display:block;margin:0 0 16px;font-weight:650}input[type=range]{display:block;width:100%;accent-color:#215da8;min-height:34px}button{border:1px solid #b6c9e1;border-radius:10px;padding:10px 14px;min-height:44px;background:white;color:inherit;font:inherit;cursor:pointer}button:first-of-type{background:#215da8;color:white}button:disabled{opacity:.65;cursor:default}output{display:block;margin-top:12px;font-weight:650;color:#1a4f81}.ratio{margin:0 0 12px;color:#1a4f81}small{display:block;margin-top:1rem;color:#465972}strong{font-weight:750}@media(max-width:740px){main{grid-template-columns:1fr}}</style></head>
-<body><header><div class="wrap"><a href="../../">← 실험실로 돌아가기</a><h1>기어 실험실</h1><p>기어가 맞물리면 어느 방향으로 얼마나 돌까요?</p></div></header>
-<main><section><p class="ratio">기어비 <strong>3:1</strong> (입력 3바퀴 → 출력 1바퀴)<br>톱니 수 · 입력 8개 : 출력 24개</p><canvas id="stage" width="560" height="260" aria-label="기어 실험실 그림">기어가 맞물리면 어느 방향으로 얼마나 돌까요?</canvas><output id="result" aria-live="polite"></output></section><section aria-label="실험 조작"><label><input id="middle" type="checkbox"> 중간에 16톱니 기어 넣기</label><button id="start">한 바퀴 돌리기</button> <button id="reset">초기화</button><small>파란 기어를 시계 방향으로 한 바퀴 돌려요. 기어 위 각도는 처음 위치에서 움직인 양이에요. ↻는 시계 방향, ↺는 반시계 방향이에요.</small></section></main>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#111d33">
+<meta name="description" content="베벨기어의 90도 회전 전달과 감속·가속 기어를 한 화면에서 실험해 보는 로봇코딩 수업용 시뮬레이터">
+<title>베벨기어 · 감속 · 가속 실험 | Robot Coding Lab</title>
+<style>
+:root{font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:#18283c;background:#f1f5fb}
+*{box-sizing:border-box}
+body{margin:0}
+button,input{font:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #408ee7;outline-offset:3px}
+.wrap{max-width:1180px;margin:0 auto;padding-left:22px;padding-right:22px}
+header{background:radial-gradient(circle at 82% 12%,#24406a 0,#111d33 52%);color:white;padding:22px 0 34px}
+.back{color:#bbd7ff;text-decoration:none;font-weight:650;font-size:14px}
+.eyebrow{font-size:12px;color:#8ee2e1;font-weight:800;letter-spacing:.09em;margin:23px 0 6px}
+h1{font-size:clamp(29px,4.6vw,51px);letter-spacing:-.045em;margin:4px 0 12px;line-height:1.2}
+.sub{max-width:750px;color:#c9d8ed;line-height:1.75;margin:0;font-size:16px}
+main{padding-top:24px;padding-bottom:48px}
+.toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:17px 21px;margin:0 0 20px;background:white;border:1px solid #dce5f1;border-radius:20px;box-shadow:0 6px 20px #17365b0b}
+.btn{border:1px solid #ccdae9;border-radius:11px;background:#f7faff;color:#213c59;padding:10px 15px;min-height:44px;font-weight:800}
+.btn.primary{background:#235ec1;border-color:#235ec1;color:white}
+.btn:hover{filter:brightness(.96)}
+.speed{display:flex;align-items:center;gap:11px;margin-left:auto;min-width:230px;font-size:14px;font-weight:700}
+.speed input{accent-color:#235ec1;flex:1;min-width:90px}
+.speed output{min-width:48px;text-align:right;font-variant-numeric:tabular-nums;color:#235ec1}
+.note{font-size:12px;color:#64768c;line-height:1.55}
+section{background:white;border:1px solid #dce5f1;border-radius:23px;box-shadow:0 6px 24px #17365b08;overflow:hidden;margin-bottom:20px}
+.section-head{padding:21px 24px 5px;display:flex;align-items:center;gap:15px;flex-wrap:wrap}
+.count{display:grid;place-items:center;flex:none;width:45px;height:45px;border-radius:14px;background:#e7f2fe;color:#245bb3;font-weight:900}
+.section-head h2{font-size:clamp(22px,3vw,29px);margin:0;letter-spacing:-.035em}
+.section-head p{color:#607288;font-size:14px;margin:4px 0 0;line-height:1.6}
+.bevel-layout{padding:12px 24px 25px;display:grid;grid-template-columns:minmax(0,1.45fr) minmax(265px,.9fr);gap:24px;align-items:center}
+.scene{border-radius:18px;background:linear-gradient(135deg,#f8fbff,#eaf2fc);border:1px solid #deebf8;overflow:hidden;position:relative}
+.scene svg{display:block;width:100%;height:auto}
+.scene figcaption{padding:0 15px 14px;text-align:center;font-size:12px;color:#718297}
+figure{margin:0}
+.step-title{font-size:13px;font-weight:900;color:#63778f;letter-spacing:.02em;margin:0 0 11px}
+.fact{border-radius:14px;background:#f3f7fc;padding:16px;margin-bottom:12px}
+.fact strong{display:block;font-size:20px;color:#173a62;line-height:1.3}
+.fact span{font-size:13px;color:#536b82;line-height:1.65}
+.chiprow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:13px}
+.chip{background:#e8f6ff;color:#155b85;padding:7px 10px;border-radius:100px;font-size:13px;font-weight:800}
+.explain{font-size:15px;line-height:1.8;color:#3c5169;margin:10px 0}
+.pairhead{padding:4px 24px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.toggle{display:flex;border:1px solid #ccdbea;background:#f0f5fb;border-radius:13px;padding:4px;gap:3px}
+.toggle button{border:0;background:transparent;color:#3d5872;border-radius:9px;padding:8px 13px;font-weight:800;font-size:13px}
+.toggle button[aria-pressed="true"]{background:#215fc0;color:white}
+.pair-grid{padding:0 24px 24px;display:grid;grid-template-columns:1fr 1fr;gap:19px}
+.pair{border:1px solid #d9e4ee;border-radius:18px;overflow:hidden}
+.pair-top{display:flex;align-items:center;justify-content:space-between;gap:9px;padding:15px 17px}
+.pair-top h3{font-size:20px;margin:0;letter-spacing:-.03em}
+.pair-top span{font-size:12px;font-weight:850;padding:5px 9px;border-radius:99px}
+.pair.reduction .pair-top{background:#e7f3ff}.pair.reduction .pair-top span{background:#cbe7ff;color:#205a91}
+.pair.acceleration .pair-top{background:#fff1de}.pair.acceleration .pair-top span{background:#ffe0ac;color:#99611c}
+.pair svg{width:100%;height:auto;display:block;background:linear-gradient(#fafcff,#f1f6fc)}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:#e4ecf5;border-top:1px solid #e4ecf5}
+.metric{background:#fff;padding:13px 14px}
+.metric small{display:block;font-size:12px;font-weight:800;color:#60788e}
+.metric b{font-size:22px;font-variant-numeric:tabular-nums}
+.metric small+ b{display:block}
+.metric.input b{color:#166f94}.metric.output b{color:#bb6b22}
+.pair-desc{font-size:14px;color:#4a6076;line-height:1.7;margin:0;padding:12px 16px 17px}
+.callout{border:1px solid #dae8fa;border-radius:18px;padding:20px 23px;background:#eaf4ff;line-height:1.75;color:#315576}
+.callout strong{color:#183e69}
+.callout p{margin:5px 0}
+.foot{margin-top:20px;text-align:center;color:#7a8a9c;font-size:12px;line-height:1.8}
+.svglabel{font:700 16px system-ui,sans-serif;fill:#213954}
+.svgsmall{font:700 13px system-ui,sans-serif;fill:#526b83}
+svg .axis{stroke:#5c7089;stroke-width:9;stroke-linecap:round}
+svg .axisline{stroke:#9dafc4;stroke-width:2;stroke-dasharray:6 7}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:#526985;margin:12px 0}
+.legend .swatch{display:inline-block;width:11px;height:11px;border-radius:4px;margin-right:5px}
+@media(max-width:850px){.bevel-layout{grid-template-columns:1fr}.bevel-side{display:grid;grid-template-columns:1fr 1fr;gap:10px}.bevel-side .step-title,.bevel-side .explain,.bevel-side .chiprow{grid-column:1/-1}}
+@media(max-width:710px){.pair-grid{grid-template-columns:1fr}.speed{margin-left:0;flex-basis:100%}.toolbar{padding:14px}.bevel-side{display:block}}
+@media(max-width:430px){.wrap{padding-left:13px;padding-right:13px}.section-head{padding:17px 14px 5px}.bevel-layout,.pair-grid{padding-left:14px;padding-right:14px}.pairhead{padding-left:14px;padding-right:14px}.metric b{font-size:19px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <a class="back" href="../../">← 로봇 코딩 실험실</a>
+  <div class="eyebrow">BRICQ MOTION PRIME · 기어 & 바퀴와 축 · 회전목마2 연계</div>
+  <h1>⚙️ 베벨기어 · 감속 · 가속 실험실</h1>
+  <p class="sub">손잡이를 돌리는 힘은 어떻게 다른 방향으로 전달될까요? 작은 기어와 큰 기어의 위치를 바꿔서 회전 속도가 달라지는 모습을 비교해 봐요.</p>
+</div></header>
+<main class="wrap">
+  <div class="toolbar" role="group" aria-label="전체 시뮬레이션 조작">
+    <button class="btn primary" id="play" type="button" aria-pressed="false">▶ 재생</button>
+    <button class="btn" id="one-turn" type="button">입력 1바퀴 ↻</button>
+    <button class="btn" id="reset" type="button">↺ 처음으로</button>
+    <button class="btn" id="reverse" type="button" aria-pressed="false">↔ 반대로 돌리기</button>
+    <label class="speed" for="speed">회전 속도 <input id="speed" type="range" min="0.25" max="2" step="0.25" value="0.5"><output id="speed-value">0.5바퀴/초</output></label>
+  </div>
+  <section aria-labelledby="bevel-title">
+    <div class="section-head"><span class="count">01</span><div><h2 id="bevel-title">베벨기어: 방향을 90° 바꿔요</h2><p>옆으로 돌리는 손잡이의 회전을 위쪽 회전축으로 전달해요.</p></div></div>
+    <div class="bevel-layout">
+      <figure class="scene">
+        <svg viewBox="0 0 640 390" role="img" aria-label="수평 입력축과 수직 출력축이 90도 방향을 이루며, 두 베벨기어가 맞물려 회전하는 원리 모식도">
+          <defs>
+            <linearGradient id="shaft" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#dce9f7"/><stop offset=".48" stop-color="#7c99b7"/><stop offset="1" stop-color="#506983"/></linearGradient>
+            <filter id="sh"><feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#183b62" flood-opacity=".2"/></filter>
+          </defs>
+          <path d="M69 270H407" class="axisline"/><path d="M407 72V340" class="axisline"/>
+          <line x1="92" y1="270" x2="345" y2="270" stroke="url(#shaft)" stroke-width="26" stroke-linecap="round"/>
+          <line x1="407" y1="325" x2="407" y2="82" stroke="url(#shaft)" stroke-width="25" stroke-linecap="round"/>
+          <path d="M374 270h33v-33" fill="none" stroke="#66809d" stroke-width="2.5" stroke-dasharray="5 5"/>
+          <text x="448" y="258" class="svgsmall">90°</text>
+          <g transform="translate(323 267) rotate(-22) scale(1 .62)" filter="url(#sh)">
+            <g id="bevel-in"></g>
+            <circle r="19" fill="#115d79" stroke="#fff" stroke-width="5"/>
+            <circle r="6" fill="#e6fdff"/>
+          </g>
+          <g transform="translate(407 167) rotate(62) scale(1 .62)" filter="url(#sh)">
+            <g id="bevel-out"></g>
+            <circle r="19" fill="#ad642b" stroke="#fff" stroke-width="5"/>
+            <circle r="6" fill="#fff6dc"/>
+          </g>
+          <rect x="55" y="304" width="160" height="35" rx="11" fill="#d9f6ff"/>
+          <text x="135" y="327" text-anchor="middle" class="svglabel">손잡이 / 입력축</text>
+          <rect x="447" y="62" width="150" height="35" rx="11" fill="#fff0da"/>
+          <text x="522" y="85" text-anchor="middle" class="svglabel">위쪽 출력축</text>
+          <path d="M146 286l-10-24 22 10" fill="none" stroke="#1982ac" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M418 123l-11-23-11 23" fill="none" stroke="#c78134" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+          <text x="25" y="55" class="svgsmall">두 축이 직각(90°)</text>
+          <text x="25" y="80" class="svgsmall">같은 크기 기어 예시</text>
+          <text x="23" y="374" class="svgsmall">파랑: 입력</text><text x="145" y="374" class="svgsmall">주황: 출력</text>
+        </svg>
+        <figcaption>교육용 3차원 느낌의 모식도 · 실제 톱니 모양과 접촉 위치는 단순화했어요.</figcaption>
+      </figure>
+      <div class="bevel-side">
+        <p class="step-title">회전목마2를 떠올려 봐요</p>
+        <div class="fact"><span>회전축 방향</span><strong>가로 → 세로 (90°)</strong></div>
+        <div class="fact"><span>이 예시의 기어비</span><strong>1 : 1</strong><span>입력 1바퀴 → 출력 1바퀴</span></div>
+        <div class="chiprow"><span class="chip">손잡이</span><span>→</span><span class="chip">베벨기어</span><span>→</span><span class="chip">세로 회전축</span></div>
+        <p class="explain"><strong>베벨기어</strong>는 축이 만나는 방향을 바꾸어 회전을 전달할 수 있는 원뿔 모양의 기어예요. 속도를 바꾸는지 여부는 <strong>기어의 톱니 수</strong>에 달려 있어요.</p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="ratio-title">
+    <div class="section-head"><span class="count">02</span><div><h2 id="ratio-title">감속과 가속: 기어 크기를 바꿔요</h2><p>두 실험에서 파란 기어가 항상 먼저 도는 <strong>입력 기어</strong>예요.</p></div></div>
+    <div class="pairhead">
+      <p class="note">기어 톱니 수를 바꾸면 속도 차이가 더 커져요.</p>
+      <div class="toggle" role="group" aria-label="기어 크기 비교">
+        <button id="ratio-two" type="button" aria-pressed="true">2배 차이</button>
+        <button id="ratio-three" type="button" aria-pressed="false">3배 차이</button>
+      </div>
+    </div>
+    <div class="pair-grid">
+      <article class="pair reduction">
+        <div class="pair-top"><h3>🐢 감속 · 느려져요</h3><span>작은 입력 → 큰 출력</span></div>
+        <svg id="red-svg" viewBox="0 0 480 308" role="img" aria-label="작은 파란 입력 기어와 큰 주황 출력 기어의 감속 애니메이션">
+          <g id="red-input-position"><g id="red-input-rotation"></g></g>
+          <g id="red-output-position"><g id="red-output-rotation"></g></g>
+          <g id="red-labels"></g>
+        </svg>
+        <div class="metrics"><div class="metric input"><small>파랑 · 입력</small><b id="red-in">0.00 바퀴</b></div><div class="metric output"><small>주황 · 출력</small><b id="red-out">0.00 바퀴</b></div></div>
+        <p id="red-desc" class="pair-desc">작은 기어를 1바퀴 돌리면 큰 기어는 절반만 돌아요.</p>
+      </article>
+      <article class="pair acceleration">
+        <div class="pair-top"><h3>🐇 가속 · 빨라져요</h3><span>큰 입력 → 작은 출력</span></div>
+        <svg id="acc-svg" viewBox="0 0 480 308" role="img" aria-label="큰 파란 입력 기어와 작은 주황 출력 기어의 가속 애니메이션">
+          <g id="acc-input-position"><g id="acc-input-rotation"></g></g>
+          <g id="acc-output-position"><g id="acc-output-rotation"></g></g>
+          <g id="acc-labels"></g>
+        </svg>
+        <div class="metrics"><div class="metric input"><small>파랑 · 입력</small><b id="acc-in">0.00 바퀴</b></div><div class="metric output"><small>주황 · 출력</small><b id="acc-out">0.00 바퀴</b></div></div>
+        <p id="acc-desc" class="pair-desc">큰 기어를 1바퀴 돌리면 작은 기어는 2바퀴 돌아요.</p>
+      </article>
+    </div>
+  </section>
+
+  <div class="callout"><strong>💡 수업 질문</strong>
+    <p>“손잡이를 한 바퀴 돌리면 어느 쪽이 더 많이 움직일까?” <strong>‘입력 1바퀴’</strong> 버튼을 눌러 감속과 가속을 비교해 봐요.</p>
+    <p>작은 기어 → 큰 기어는 <strong>감속</strong>, 큰 기어 → 작은 기어는 <strong>가속</strong>이에요. 맞물린 두 기어는 서로 <strong>반대 방향</strong>으로 돌아요.</p>
+  </div>
+  <p class="foot">회전목마2 연계 개념 설명용 · 베벨기어 그림은 원리 모식도이며, 실제 회전목마2 교재의 정확한 기어 수·기어비를 복제한 것은 아니에요.</p>
+</main>
 <script>
-const $=id=>document.getElementById(id);
-const canvas=$('stage'),ctx=canvas.getContext('2d');
-const start=$('start'),reset=$('reset'),result=$('result');
-let frame=0;
-function label(text,x,y,color='#17243a'){ctx.fillStyle=color;ctx.font='bold 18px system-ui';ctx.textAlign='center';ctx.fillText(text,x,y)}
-function circle(x,y,r,color){ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);ctx.fillStyle=color;ctx.fill()}
-function animate(duration,draw,done){
-  cancelAnimationFrame(frame);
-  start.disabled=true;
-  let began;
-  function tick(now){
-    began ??= now;
-    const elapsed=Math.min((now-began)/1000,duration);
-    draw(elapsed);
-    if(elapsed<duration) frame=requestAnimationFrame(tick);
-    else{start.disabled=false;done()}
+'use strict';
+const $ = id => document.getElementById(id);
+const NS = 'http://www.w3.org/2000/svg';
+const state = {running:false, sign:1, rps:.5, phase:0, large:24, last:0, step:null, lastRead:-1};
+const blue = {outer:'#39b9db',inner:'#1a779b',hub:'#ebfcff'};
+const orange = {outer:'#ffbd66',inner:'#c67b37',hub:'#fff8e4'};
+function node(tag, attrs, parent) {
+  const el=document.createElementNS(NS,tag);
+  Object.entries(attrs||{}).forEach(([k,v])=>el.setAttribute(k,String(v)));
+  if(parent)parent.appendChild(el);
+  return el;
+}
+function gearPath(teeth, pitch) {
+  const points=[],tau=2*Math.PI;
+  for(let i=0;i<teeth;i++){
+    const base=(i/teeth)*tau;
+    const offsets=[0,.14,.30,.70,.86,1];
+    const radii=[pitch*.92,pitch*1.09,pitch*1.09,pitch*1.09,pitch*.92,pitch*.92];
+    for(let j=0;j<offsets.length;j++){
+      const a=base+offsets[j]*tau/teeth;
+      points.push([Math.cos(a)*radii[j],Math.sin(a)*radii[j]]);
+    }
   }
-  frame=requestAnimationFrame(tick);
+  return 'M'+points.map(p=>p.map(v=>v.toFixed(2)).join(',')).join('L')+'Z';
 }
-function restart(){
-  cancelAnimationFrame(frame);
-  start.disabled=false;
-  setup();
-}
-reset.addEventListener('click',restart);
-document.querySelectorAll('input').forEach(input=>input.addEventListener('input',restart));
-function gear(x,teeth,degrees,color,phase=0){
-  const radius=teeth*3.1,y=125;
-  ctx.save();ctx.translate(x,y);ctx.rotate(degrees*Math.PI/180+phase);
-  ctx.beginPath();
-  for(let i=0;i<teeth*4;i++){
-    const a=i*Math.PI*2/(teeth*4);
-    const r=radius+(i%4===1||i%4===2?3:-3);
-    const px=r*Math.cos(a),py=r*Math.sin(a);
-    if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
+function drawGear(id,teeth,radius,paint,extra){
+  const root=$(id);
+  root.replaceChildren();
+  node('path',{d:gearPath(teeth,radius),fill:paint.outer,stroke:paint.inner,'stroke-width':2.6,'stroke-linejoin':'round'},root);
+  node('circle',{r:radius*.72,fill:paint.inner,opacity:.16},root);
+  node('circle',{r:radius*.55,fill:'none',stroke:paint.inner,'stroke-width':3},root);
+  for(let i=0;i<8;i++){
+    const a=i*Math.PI/4;
+    node('circle',{cx:(radius*.43*Math.cos(a)).toFixed(2),cy:(radius*.43*Math.sin(a)).toFixed(2),r:Math.max(3,radius*.07),fill:'#ffffff',opacity:.88},root);
   }
-  ctx.closePath();ctx.fillStyle=color;ctx.fill();
-  circle(0,0,5,'#101b31');circle(0,-radius*.67,5,'white');
-  ctx.restore();
-  const direction=degrees>0?'↻ ':degrees<0?'↺ ':'';
-  label(direction+Math.round(Math.abs(degrees))+'°',x,30,color);
-  label(teeth+'톱니',x,230,color);
+  node('circle',{r:radius*.22,fill:paint.inner,stroke:'#fff','stroke-width':3},root);
+  node('circle',{r:Math.max(4,radius*.09),fill:paint.hub},root);
+  node('circle',{cx:0,cy:-(radius*.67),r:Math.max(3.5,radius*.07),fill:'#fff',stroke:paint.inner,'stroke-width':1.5},root);
 }
-function draw(t){
-  ctx.clearRect(0,0,560,260);
-  const middle=$('middle').checked;
-  const x=middle?132:212;
-  const degrees=360*t;
-  gear(x,8,degrees,'#215da8');
-  if(middle) gear(x+24*3.1,16,-degrees/2,'#19735e',Math.PI/16);
-  gear(x+(middle?64:32)*3.1,24,(middle?1:-1)*degrees/3,'#a64112',Math.PI/24);
+function text(parent,content,x,y,cls,anchor){
+  const t=node('text',{x,y,class:cls||'svgsmall','text-anchor':anchor||'middle'},parent);
+  t.textContent=content;
 }
-function setup(){draw(0);result.textContent='주황 기어가 어느 방향으로 돌지 먼저 예상해 봐요.'}
-start.addEventListener('click',()=>{
-  result.textContent='흰색 점의 움직임을 따라가 봐요.';
-  animate(1.8,t=>draw(t/1.8),()=>{
-    const direction=$('middle').checked?'시계 방향':'반시계 방향';
-    result.textContent='주황 기어는 '+direction+'으로 ⅓바퀴(120°) 돌았어요.';
-  });
+function pairGeometry(id,inputTeeth,outputTeeth){
+  const r1=inputTeeth*2.28,r2=outputTeeth*2.28,centerX=234,space=r1+r2;
+  const x1=centerX-space/2,x2=centerX+space/2,y=151;
+  $(id+'-input-position').setAttribute('transform','translate('+x1+' '+y+')');
+  $(id+'-output-position').setAttribute('transform','translate('+x2+' '+y+')');
+  drawGear(id+'-input-rotation',inputTeeth,r1,blue);
+  drawGear(id+'-output-rotation',outputTeeth,r2,orange);
+  const labels=$(id+'-labels');labels.replaceChildren();
+  text(labels,'입력 '+inputTeeth+'톱니',x1,40,'svgsmall');
+  text(labels,'출력 '+outputTeeth+'톱니',x2,40,'svgsmall');
+  text(labels,'↻',x1,265,'svglabel');
+  text(labels,'↺',x2,265,'svglabel');
+  text(labels,'맞물려 반대 방향으로 회전',234,294,'svgsmall');
+}
+function rebuild(){
+  pairGeometry('red',12,state.large);
+  pairGeometry('acc',state.large,12);
+  $('ratio-two').setAttribute('aria-pressed',String(state.large===24));
+  $('ratio-three').setAttribute('aria-pressed',String(state.large===36));
+  const word=state.large===24?'절반':'3분의 1';
+  $('red-desc').textContent='입력 12톱니가 1바퀴 돌면 출력 '+state.large+'톱니는 '+word+'바퀴 돌아요.';
+  $('acc-desc').textContent='입력 '+state.large+'톱니가 1바퀴 돌면 출력 12톱니는 '+(state.large/12)+'바퀴 돌아요.';
+  drawGear('bevel-in',16,78,blue);
+  drawGear('bevel-out',16,78,orange);
+  render();
+}
+function render(){
+  const inputAngle=state.phase*360;
+  const bevelOutputAngle=-inputAngle;
+  $('bevel-in').setAttribute('transform','rotate('+inputAngle+')');
+  $('bevel-out').setAttribute('transform','rotate('+bevelOutputAngle+')');
+  $('red-input-rotation').setAttribute('transform','rotate('+inputAngle+')');
+  $('red-output-rotation').setAttribute('transform','rotate('+(-inputAngle*12/state.large+180/state.large)+')');
+  $('acc-input-rotation').setAttribute('transform','rotate('+inputAngle+')');
+  $('acc-output-rotation').setAttribute('transform','rotate('+(-inputAngle*state.large/12+180/12)+')');
+  const format=n=>(Math.abs(n)<.0005?0:Math.abs(n)).toFixed(2)+' 바퀴';
+  $('red-in').textContent=format(state.phase);
+  $('red-out').textContent=format(state.phase*12/state.large);
+  $('acc-in').textContent=format(state.phase);
+  $('acc-out').textContent=format(state.phase*state.large/12);
+}
+function refreshButtons(){
+  $('play').textContent=state.running?'⏸ 일시정지':'▶ 재생';
+  $('play').setAttribute('aria-pressed',String(state.running));
+  $('reverse').setAttribute('aria-pressed',String(state.sign<0));
+  $('reverse').textContent=state.sign<0?'↔ 방향: 반대':'↔ 반대로 돌리기';
+  $('one-turn').textContent='입력 1바퀴 '+(state.sign<0?'↺':'↻');
+}
+function stop(){
+  state.running=false;state.step=null;state.last=0;refreshButtons();
+}
+$('play').addEventListener('click',()=>{
+  state.step=null;state.running=!state.running;state.last=0;refreshButtons();
 });
-setup();
-</script></body></html>
+$('reset').addEventListener('click',()=>{stop();state.phase=0;render()});
+$('reverse').addEventListener('click',()=>{state.sign*=-1;refreshButtons()});
+$('speed').addEventListener('input',e=>{
+  state.rps=Number(e.target.value);
+  $('speed-value').textContent=state.rps.toFixed(2).replace(/0$/,'').replace(/\.$/,'')+'바퀴/초';
+});
+$('ratio-two').addEventListener('click',()=>{stop();state.large=24;state.phase=0;rebuild()});
+$('ratio-three').addEventListener('click',()=>{stop();state.large=36;state.phase=0;rebuild()});
+$('one-turn').addEventListener('click',()=>{
+  stop();
+  state.step={from:state.phase,to:state.phase+state.sign,start:performance.now(),duration:1900};
+});
+function tick(now){
+  if(state.step){
+    let p=Math.min(1,(now-state.step.start)/state.step.duration);
+    const ease=p<.5?2*p*p:1-2*(1-p)*(1-p);
+    state.phase=state.step.from+(state.step.to-state.step.from)*ease;
+    if(p>=1){state.phase=state.step.to;state.step=null;}
+    render();
+  }else if(state.running){
+    if(state.last)state.phase+=Math.min(.08,(now-state.last)/1000)*state.rps*state.sign;
+    render();
+  }
+  state.last=now;
+  requestAnimationFrame(tick);
+}
+document.addEventListener('visibilitychange',()=>{state.last=0});
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)state.running=false;
+rebuild();refreshButtons();requestAnimationFrame(tick);
+</script>
+</body>
+</html>
