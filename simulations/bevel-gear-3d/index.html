@@ -14,7 +14,7 @@ header p{color:#d4e4f0;line-height:1.7;margin:0}
 main{padding:20px 0 45px}.card{padding:22px;margin-bottom:20px;background:white;border:1px solid #dbe6f0;border-radius:22px;box-shadow:0 6px 24px #1238620a}
 h2{font-size:clamp(23px,3vw,28px);margin:0 0 9px;letter-spacing:-.035em}
 .sub{font-size:14px;line-height:1.7;color:#5b7187;margin:0 0 17px}
-.toolbar{display:flex;align-items:center;gap:9px;flex-wrap:wrap;background:white;padding:14px;border:1px solid #dbe6f0;border-radius:18px;margin-bottom:18px}
+.toolbar{display:flex;align-items:center;gap:9px;flex-wrap:wrap;background:white;padding:14px;border:1px solid #dbe6f0;border-radius:18px;margin-bottom:18px}.section-controls{margin:18px 0 0;background:#f6faff;box-shadow:none}.section-controls .primary{min-width:120px}
 button{background:#f3f8ff;border:1px solid #bfd3e6;border-radius:11px;color:#224666;padding:9px 13px;min-height:43px;font-weight:800;cursor:pointer}
 button.primary{color:#fff;background:#1d66b7;border-color:#1d66b7}
 button:hover{filter:brightness(.97)}
@@ -48,13 +48,6 @@ footer{text-align:center;font-size:12px;color:#758aa0;margin:20px auto;line-heig
 </style></head><body>
 <header><div class="wrap"><a href="../../">← 로봇 코딩 실험실</a><h1>⚙️ 베벨기어 3D · 감속 · 가속</h1><p>회전목마2 수업과 연결한 기어 실험. 3D 기어를 여러 방향에서 관찰하고, 크기에 따라 달라지는 회전 속도를 비교해요.</p></div></header>
 <main class="wrap">
-<div class="toolbar">
-<button class="primary" id="play" aria-pressed="false">▶ 재생</button>
-<button id="one">입력 1바퀴 ↻</button>
-<button id="reverse" aria-pressed="false">↔ 방향 반대로</button>
-<button id="reset">↺ 초기화</button>
-<label class="speed">회전 속도 <input id="speed" type="range" min=".25" max="1.5" step=".25" value=".5"><output id="speedtext">0.5</output>바퀴/초</label>
-</div>
 <section class="card"><h2>① 베벨기어 3D — 회전 방향을 90° 바꿔요</h2>
 <p class="sub">화면을 <strong>드래그</strong>하여 기어가 만나는 부분을 옆·위·뒤에서 관찰하세요. 마우스 휠 또는 두 손가락으로 확대할 수 있어요.</p>
 <div class="bevel">
@@ -70,6 +63,13 @@ footer{text-align:center;font-size:12px;color:#758aa0;margin:20px auto;line-heig
 <div class="note"><strong>학습 질문</strong><br>“손잡이를 옆으로 돌렸는데 회전목마는 어떻게 위쪽 축을 중심으로 돌 수 있을까?”<br><br>이 시뮬레이션은 <strong>톱니 수가 같은 1:1 베벨기어 원리 모형</strong>이야. 실제 회전목마2 교재의 부품 크기나 정확한 기어비를 복제한 것은 아니야.</div>
 </div></div>
 <div class="legend"><span><i class="swatch" style="background:#33b9de"></i>가로축 · 입력</span><span><i class="swatch" style="background:#ffb562"></i>세로축 · 출력</span><span>두 회전축의 각도: 90°</span></div>
+<div class="toolbar section-controls" role="group" aria-label="1번 실험 조작">
+<button class="primary" id="bevel-play" aria-pressed="false">▶ 1번 재생</button>
+<button id="bevel-one">입력 1바퀴 ↻</button>
+<button id="bevel-reverse" aria-pressed="false">↔ 방향 반대로</button>
+<button id="bevel-reset">↺ 처음으로</button>
+<label class="speed">회전 속도 <input id="bevel-speed" type="range" min=".25" max="1.5" step=".25" value=".5" aria-label="1번 실험 회전 속도"><output id="bevel-speedtext">0.5</output>바퀴/초</label>
+</div>
 </section>
 <section class="card">
 <h2>② 감속과 가속 — 어떤 기어가 더 빨리 돌까?</h2>
@@ -86,14 +86,23 @@ footer{text-align:center;font-size:12px;color:#758aa0;margin:20px auto;line-heig
 <svg viewBox="0 0 480 280" aria-label="큰 입력 기어와 작은 출력 기어 가속 실험"><g id="fast-a-pos"><g id="fast-a"></g></g><g id="fast-b-pos"><g id="fast-b"></g></g><g id="fast-label"></g></svg>
 <div class="stats"><div><small>입력 회전</small><b id="fast-in">0.00바퀴</b></div><div><small>출력 회전</small><b id="fast-out">0.00바퀴</b></div></div>
 <p id="fast-desc">큰 기어가 1바퀴 돌면 작은 기어는 2바퀴 돌아요.</p></div>
-</div></section>
+</div>
+<div class="toolbar section-controls" role="group" aria-label="2번 실험 조작">
+<button class="primary" id="ratio-play" aria-pressed="false">▶ 2번 재생</button>
+<button id="ratio-one">입력 1바퀴 ↻</button>
+<button id="ratio-reverse" aria-pressed="false">↔ 방향 반대로</button>
+<button id="ratio-reset">↺ 처음으로</button>
+<label class="speed">회전 속도 <input id="ratio-speed" type="range" min=".25" max="1.5" step=".25" value=".5" aria-label="2번 실험 회전 속도"><output id="ratio-speedtext">0.5</output>바퀴/초</label>
+</div>
+</section>
 <div class="summary"><strong>💡 수업 정리</strong> — 작은 기어 → 큰 기어는 감속, 큰 기어 → 작은 기어는 가속이야. 베벨기어는 서로 다른 방향에 놓인 회전축 사이로 움직임을 전달할 수 있어. 속도 변화는 톱니 수 비율에 따라 결정돼.</div>
 <footer>TECH CLASSROOM · 초등 로봇코딩 수업용 원리 모형 · 실제 기어의 마찰·토크·톱니 접촉은 단순화했어요.</footer>
 </main>
 <script>
 'use strict';
 const $=id=>document.getElementById(id),TAU=Math.PI*2;
-const state={spin:0,running:false,sign:1,rps:.5,ratio:2,step:null,last:0};
+const bevelState={spin:0,running:false,sign:1,rps:.5,step:null,last:0};
+const ratioState={spin:0,running:false,sign:1,rps:.5,ratio:2,step:null,last:0};
 const cv=$('world'),ctx=cv.getContext('2d'),camera={az:-2.28,el:.52,zoom:1};
 const target=[.72,0,.72];
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -160,8 +169,8 @@ function draw3D(){
  cylinder([0,0,1.17],[0,0,2.37],.10,'#8298ad');
  cylinder([2.34,0,0],[2.34,.38,0],.065,'#5d7792');
  cylinder([2.34,.38,0],[2.55,.38,0],.10,'#375774');
- bevel('x',state.spin*TAU,'#208aaf','#38c4e4');
- bevel('z',-state.spin*TAU,'#e18c37','#ffbd67');
+ bevel('x',bevelState.spin*TAU,'#208aaf','#38c4e4');
+ bevel('z',-bevelState.spin*TAU,'#e18c37','#ffbd67');
  for(const f of faces){
   const projected=f.points.map(pt=>project(pt,b));
   f.p=projected;f.z=projected.reduce((s,p)=>s+p.depth,0)/projected.length;
@@ -216,34 +225,49 @@ function build(name,a,b){
  label(l,'반대 방향으로 회전',240,265);
 }
 function rebuild(){
- build('slow',12,12*state.ratio);build('fast',12*state.ratio,12);
- $('slow-desc').textContent='작은 12톱니를 1바퀴 돌리면 큰 '+(12*state.ratio)+'톱니는 '+(state.ratio===2?'½':'⅓')+'바퀴 돌아요.';
- $('fast-desc').textContent='큰 '+(12*state.ratio)+'톱니를 1바퀴 돌리면 작은 12톱니는 '+state.ratio+'바퀴 돌아요.';
+ build('slow',12,12*ratioState.ratio);build('fast',12*ratioState.ratio,12);
+ $('slow-desc').textContent='작은 12톱니를 1바퀴 돌리면 큰 '+(12*ratioState.ratio)+'톱니는 '+(ratioState.ratio===2?'½':'⅓')+'바퀴 돌아요.';
+ $('fast-desc').textContent='큰 '+(12*ratioState.ratio)+'톱니를 1바퀴 돌리면 작은 12톱니는 '+ratioState.ratio+'바퀴 돌아요.';
 }
-function render(){
- $('slow-a').setAttribute('transform','rotate('+(state.spin*360)+')');
- $('slow-b').setAttribute('transform','rotate('+(-state.spin*360/state.ratio+180/(12*state.ratio))+')');
- $('fast-a').setAttribute('transform','rotate('+(state.spin*360)+')');
- $('fast-b').setAttribute('transform','rotate('+(-state.spin*360*state.ratio+180/12)+')');
+function renderRatio(){
+ $('slow-a').setAttribute('transform','rotate('+(ratioState.spin*360)+')');
+ $('slow-b').setAttribute('transform','rotate('+(-ratioState.spin*360/ratioState.ratio+180/(12*ratioState.ratio))+')');
+ $('fast-a').setAttribute('transform','rotate('+(ratioState.spin*360)+')');
+ $('fast-b').setAttribute('transform','rotate('+(-ratioState.spin*360*ratioState.ratio+180/12)+')');
  const fmt=n=>Math.abs(n).toFixed(2)+'바퀴';
- $('slow-in').textContent=fmt(state.spin);$('slow-out').textContent=fmt(state.spin/state.ratio);
- $('fast-in').textContent=fmt(state.spin);$('fast-out').textContent=fmt(state.spin*state.ratio);
- draw3D();
+ $('slow-in').textContent=fmt(ratioState.spin);$('slow-out').textContent=fmt(ratioState.spin/ratioState.ratio);
+ $('fast-in').textContent=fmt(ratioState.spin);$('fast-out').textContent=fmt(ratioState.spin*ratioState.ratio);
 }
-function buttons(){
- $('play').textContent=state.running?'⏸ 일시정지':'▶ 재생';
- $('play').setAttribute('aria-pressed',String(state.running));
- $('reverse').setAttribute('aria-pressed',String(state.sign<0));
- $('reverse').textContent=state.sign<0?'↔ 반대 방향 회전 중':'↔ 방향 반대로';
- $('one').textContent='입력 1바퀴 '+(state.sign<0?'↺':'↻');
+function updateButtons(kind){
+ const sim=kind==='bevel'?bevelState:ratioState;
+ $(kind+'-play').textContent=sim.running?'⏸ '+(kind==='bevel'?'1':'2')+'번 일시정지':'▶ '+(kind==='bevel'?'1':'2')+'번 재생';
+ $(kind+'-play').setAttribute('aria-pressed',String(sim.running));
+ $(kind+'-reverse').setAttribute('aria-pressed',String(sim.sign<0));
+ $(kind+'-reverse').textContent=sim.sign<0?'↔ 반대 방향 회전 중':'↔ 방향 반대로';
+ $(kind+'-one').textContent='입력 1바퀴 '+(sim.sign<0?'↺':'↻');
 }
-function pause(){state.running=false;state.step=null;state.last=0;buttons()}
-$('play').addEventListener('click',()=>{state.running=!state.running;state.step=null;state.last=0;buttons()});
-$('one').addEventListener('click',()=>{pause();state.step={at:performance.now(),start:state.spin,end:state.spin+state.sign,dur:1900}});
-$('reset').addEventListener('click',()=>{pause();state.spin=0;render()});
-$('reverse').addEventListener('click',()=>{state.sign*=-1;buttons()});
-$('speed').addEventListener('input',e=>{state.rps=Number(e.target.value);$('speedtext').textContent=String(state.rps)});
-$('ratio').addEventListener('change',e=>{pause();state.spin=0;state.ratio=Number(e.target.value);rebuild();render()});
+function pause(kind){
+ const sim=kind==='bevel'?bevelState:ratioState;
+ sim.running=false;sim.step=null;sim.last=0;updateButtons(kind);
+}
+function repaint(kind){if(kind==='bevel')draw3D();else renderRatio()}
+for(const kind of ['bevel','ratio']){
+ const sim=kind==='bevel'?bevelState:ratioState;
+ $(kind+'-play').addEventListener('click',()=>{
+  sim.running=!sim.running;sim.step=null;sim.last=0;updateButtons(kind);
+ });
+ $(kind+'-one').addEventListener('click',()=>{
+  pause(kind);sim.step={at:performance.now(),start:sim.spin,end:sim.spin+sim.sign,dur:1900};
+ });
+ $(kind+'-reset').addEventListener('click',()=>{pause(kind);sim.spin=0;repaint(kind)});
+ $(kind+'-reverse').addEventListener('click',()=>{sim.sign*=-1;updateButtons(kind)});
+ $(kind+'-speed').addEventListener('input',e=>{
+  sim.rps=Number(e.target.value);$(kind+'-speedtext').textContent=String(sim.rps);
+ });
+}
+$('ratio').addEventListener('change',e=>{
+ pause('ratio');ratioState.spin=0;ratioState.ratio=Number(e.target.value);rebuild();renderRatio();
+});
 const viewpoints={default:[-2.28,.52],front:[-Math.PI/2,.15],top:[-2.28,1.43],side:[Math.PI,.18]};
 document.querySelectorAll('[data-view]').forEach(btn=>btn.addEventListener('click',()=>{
  camera.az=viewpoints[btn.dataset.view][0];camera.el=viewpoints[btn.dataset.view][1];camera.zoom=1;draw3D();
@@ -265,19 +289,26 @@ cv.addEventListener('pointermove',e=>{
 function pointerEnd(e){pointers.delete(e.pointerId);lastTouchDist=0}
 cv.addEventListener('pointerup',pointerEnd);cv.addEventListener('pointercancel',pointerEnd);
 cv.addEventListener('wheel',e=>{e.preventDefault();camera.zoom=clamp(camera.zoom*Math.exp(-e.deltaY*.001),.6,1.8);draw3D()},{passive:false});
-function animate(now){
- if(state.step){
-  const q=clamp((now-state.step.at)/state.step.dur,0,1),p=q<.5?2*q*q:1-2*(1-q)*(1-q);
-  state.spin=state.step.start+(state.step.end-state.step.start)*p;
-  if(q>=1){state.spin=state.step.end;state.step=null}
-  render();
- }else if(state.running){
-  if(state.last)state.spin+=Math.min(.09,(now-state.last)/1000)*state.rps*state.sign;
-  render();
+function advance(sim,now){
+ let changed=false;
+ if(sim.step){
+  const q=clamp((now-sim.step.at)/sim.step.dur,0,1);
+  const p=q<.5?2*q*q:1-2*(1-q)*(1-q);
+  sim.spin=sim.step.start+(sim.step.end-sim.step.start)*p;
+  if(q>=1){sim.spin=sim.step.end;sim.step=null}
+  changed=true;
+ }else if(sim.running){
+  if(sim.last)sim.spin+=Math.min(.09,(now-sim.last)/1000)*sim.rps*sim.sign;
+  changed=true;
  }
- state.last=now;
+ sim.last=now;
+ return changed;
+}
+function animate(now){
+ if(advance(bevelState,now))draw3D();
+ if(advance(ratioState,now))renderRatio();
  requestAnimationFrame(animate);
 }
-document.addEventListener('visibilitychange',()=>{state.last=0});
-rebuild();buttons();render();requestAnimationFrame(animate);
+document.addEventListener('visibilitychange',()=>{bevelState.last=0;ratioState.last=0});
+rebuild();updateButtons('bevel');updateButtons('ratio');draw3D();renderRatio();requestAnimationFrame(animate);
 </script></body></html>
